@@ -21,7 +21,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname !== '/api/early-access') return new Response('Not found', {status:404});
     if (request.method !== 'POST') return reply(405, {Allow:'POST'});
-    if (!allowedHosts.has(url.hostname) || request.headers.get('Origin') !== url.origin) return reply(403);
+    const allowedHost = allowedHosts.has(url.hostname) || env.PREVIEW === 'true';
+    if (!allowedHost || request.headers.get('Origin') !== url.origin) return reply(403);
     const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
     if (type !== 'application/json') return reply(415);
     const size = Number(request.headers.get('Content-Length'));

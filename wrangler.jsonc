@@ -13,6 +13,23 @@
       "database_id": "e1fe4c83-4ef7-4d39-bd44-20700b28b7d6"
     }
   ],
+  "previews": {
+    "vars": { "PREVIEW": "true" },
+    "d1_databases": [
+      {
+        "binding": "WAITLIST",
+        "database_name": "luma-early-access-preview",
+        "database_id": "a7c87812-fe09-47a7-b109-0672bea58efa"
+      }
+    ],
+    "ratelimits": [
+      {
+        "name": "SIGNUP_LIMIT",
+        "namespace_id": "74292",
+        "simple": { "limit": 10, "period": 60 }
+      }
+    ]
+  },
   "ratelimits": [
     {
       "name": "SIGNUP_LIMIT",
