@@ -312,7 +312,8 @@ all('header a, footer a[href^="#"]').forEach(link=>link.addEventListener('click'
 }));
 const sections = all('main > [id]');
 function updateNav() {
-  const current = sections.filter(section=>section.getBoundingClientRect().top <= innerHeight*.38).at(-1) || sections[0];
+  const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  const current = atEnd ? sections.at(-1) : sections.filter(section=>section.getBoundingClientRect().top <= innerHeight*.38).at(-1) || sections[0];
   all('header a:not(.brand)').forEach(link=>{
     if (link.hash==='#'+current.id) link.setAttribute('aria-current','location');
     else link.removeAttribute('aria-current');
@@ -323,7 +324,7 @@ updateNav();
 
 // Browsers can snap a short wheel step back to the same section. Advance
 // explicitly at a boundary, but leave tall lists and expanded answers scrollable.
-const scrollStops = all('.tour-heading, .player, .gallery, .widget-index, #compatibility, footer');
+const scrollStops = all('.tour-heading, .player, .gallery, .widget-index, #compatibility, #early-access, footer');
 const siteHeader = $('header');
 function stepSection(direction) {
   const top = siteHeader.getBoundingClientRect().bottom;

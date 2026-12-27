@@ -1,18 +1,27 @@
 # Luma community showcase
 
-The standalone website lives in `site/`. The opening introduces the GNOME desktop. Its chapter rail, full-screen control and three wallpaper options sit below the preview, with the replay index below the moving widget wall. Open `site/index.html` directly or run the following command in the repository root and open [the local preview](http://127.0.0.1:8080).
+The desktop tour lives in `site/`. Cloudflare serves these files directly. A Worker in `website/worker.js` handles early access at `/api/early-access`. Only the `site/` directory is public.
+
+## Preview and deploy
+
+Run the following commands from the repository root with Node 22.13 or later. Local testing uses a separate SQLite database.
 
 ```sh
-/usr/bin/python3 -m http.server 8080 --bind 127.0.0.1 --directory site
+node --test website/worker.test.mjs
+npx wrangler d1 execute luma-early-access --local --file=website/schema.sql
+npx wrangler dev
 ```
 
-## Hosting
+The Cloudflare Workers build uses the repository root, no build step and `npx wrangler deploy`. The checked-in Wrangler configuration binds the static files, D1 database and rate limiter. The production schema is already initialized. For a new environment, create a separate D1 database, update the binding and initialize that database with `website/schema.sql` before deployment.
 
-For Cloudflare Workers Builds, leave the build command empty, use the repository root and set the deploy command to `npx wrangler deploy --assets ./site`. No build step or frontend package install is required. Check that the deployed site serves `assets/showcase.mp4` as video.
+## Waitlist and visits
 
-Publish only the contents of `site/`. The relative URLs work under a GitHub Pages project path or at a custom domain. For GitHub Pages with an Actions publishing workflow, the Pages upload path should be `site/`. Keep the extension source, release ZIPs and design review files outside the web root.
+- The header links to `/#early-access`. A successful submission stores a normalized email address and UTC signup time. Repeat submissions return the same confirmation. The site sends no emails and the form is for Luma beta invitations only.
+- Use Cloudflare → Storage & databases → D1 → `luma-early-access` → Explore Data → `signups` to view the private list. For a count, run `SELECT COUNT(*) AS signups FROM signups;` in the D1 console. Keep exported addresses private and out of Git.
+- Cloudflare Web Analytics is already enabled on the parent domain. Under Web Analytics → athulbinu.dev, filter **Host equals luma.athulbinu.dev** and **Exclude bots equals Yes**. Visits can include repeat visitors and development checks. No second analytics script is needed.
+- The form posts JSON over the same origin. It sends no addresses in the URL. The Worker uses the client IP for transient rate limiting and does not write it to D1. There is no public endpoint for reading signups.
+- To verify signup behavior, use the local Worker. Check that invalid addresses and server errors leave the form usable, and that duplicate submissions produce a single row.
 
-The website is a preview with no download endpoint, analytics, sign-up form or server component. When the project opens, add a verified release link in the navigation. Test a fresh download before announcing availability. To make a standalone archive, run `mkdir -p dist && (cd site && zip -qr ../luma-showcase.zip .)` from the repository root.
 
 ## Content and assets
 
