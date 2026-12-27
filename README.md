@@ -16,6 +16,16 @@ Hover to check your next meeting, browse the forecast or control your music. Cli
 
 *Recorded in a GNOME test session with sample events, messages and weather.*
 
+## Headphone connections
+
+Plug in your IEMs or connect Bluetooth earbuds and the clock expands for 5.5 seconds. Click the card to dismiss it early.
+
+| Wired IEMs · 3.5 mm and USB-C | Bluetooth earbuds |
+| :---: | :---: |
+| ![The clock expands to show a wired IEM on the 3.5 mm jack, then a USB audio DAC](previews/wired-iem.gif) | ![The clock expands to show OnePlus Buds 4 and the battery levels of both earbuds and the case](previews/headset.gif) |
+
+*Recorded in GNOME with simulated connections and sample battery levels. The previews shorten the pause before the clock returns.*
+
 ## Appearance and motion
 
 Open **More → Luma settings → Bar** to change the size and placement on all monitors. The defaults are 35 px height and 98% width, giving a 162 × 35 px clock at 100% display scaling. Pills sit 9 px from the screen edge with 7 px gaps. Height ranges from 32 to 48 px and width from 90% to 110%.
@@ -192,7 +202,7 @@ See [verification notes](VERIFICATION.md) for test coverage and remaining physic
 
 [Today](previews/home-demo.png) · [Weather](previews/weather-demo.png) · [Calendar](previews/calendar-demo.png) · [Bottom edge](previews/bottom-demo.png) · [Tray](previews/tray-demo.png) · [Alerts](previews/alerts-demo.png)
 
-[Earbud connection animation](previews/headset.gif) · [AI usage pill](previews/ai-limits.png)
+[Wired IEMs and Bluetooth earbuds](#headphone-connections) · [AI usage pill](previews/ai-limits.png)
 
 Captured from a private GNOME session with temporary favorites, sample Codex and media data and Ubuntu's installed wallpapers. The player shows a local sample image in the cover slot. The activity panel displays a test network address and system readings from the test run.
 
