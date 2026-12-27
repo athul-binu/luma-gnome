@@ -1,5 +1,22 @@
 # Luma verification
 
+## Version 39 compact widgets and first clicks
+
+Three fresh GNOME Shell 50.1 sessions per version alternated builds. A virtual pointer moved to each pill 20 ms before dispatching a click with the cache empty. Median milliseconds to the first painted width change over one pixel were measured on software-rendered outputs.
+
+| Widget | 60 Hz v37 | 60 Hz v39 | 144 Hz v37 | 144 Hz v39 |
+|---|---:|---:|---:|---:|
+| Flow | 247 | 58 | 187 | 32 |
+| Weather | 105 | 51 | 82 | 30 |
+| CPU | 79 | 34 | 26 | 23 |
+| AI usage | — | — | 98 | 45 |
+
+The median longest gap during Flow opening dropped from 133 to 39 ms at 60 Hz and 128 to 13 ms at 144 Hz. Some gaps still exceeded a refresh interval. These are development measurements taken before the final compact padding adjustment and integration of the separate v38 USB audio changes. They do not measure physical frame delivery.
+
+The isolated scale check (`LUMA_WIDGET_TEST=1 LUMA_SCALE_TEST=1 bash tests/isolated.sh`) applied 125% to a 1920 × 1080 virtual monitor while keeping two others at 100%. The 1366-wide output fit Weather, CPU and Memory on the test desktop. Prioritizing AI and Memory brought both onto the bar. Reset restored the default order. Actual fit varies with fonts, tray and battery state.
+
+Local NVIDIA GTX 1650 and Intel DRM clients returned live readings. AMD sysfs and Xe cycle calculations used fixtures. Tests cover duplicate DRM handles, mixed GPU fallback, missing VRAM, executable lookup and dock restoration. Physical cable hotplug and live AMD readings remain unverified.
+
 ## Version 37 lazy widget preparation
 
 GNOME Shell 50.1 ran five fresh sessions per version on software-rendered virtual displays. Each widget started with an empty panel cache. A virtual pointer hovered for 250 ms before dispatching the click. The table gives median milliseconds from click to the first painted width change greater than one pixel.

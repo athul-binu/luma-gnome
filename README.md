@@ -44,14 +44,14 @@ Open **More → Luma settings → Bar** to change the size and placement on all 
 
 ![Wide bar with sample weather, battery and system readings](previews/bar-wide.png)
 
-On displays at least 1880 logical pixels wide, memory and CPU sit beside the pinned apps. Memory shows the percentage and GB in use. On [smaller displays](previews/bar-compact.png), open **More** for readings that do not fit.
+On displays at least 1880 logical pixels wide, memory and CPU sit beside the pinned apps. Memory shows the percentage and GB in use. On [smaller displays](previews/bar-compact.png), Luma measures the free space on each side. It drops graphs, the second memory value or the AI percentages before moving a pill into **More**. The AI rings remain visible in compact mode.
 
 Click weather, CPU, GPU, memory, AI usage, sound or Flow to expand that pill in place. Neighboring pills slide aside where space allows. Covered pills return as the panel folds back. Shared toolbar shortcuts still open below the bar, or above it on a bottom bar.
 
 The weather pill includes battery percentage and a charge gauge when available. The gauge turns green on external power. When the weather pill is hidden, the battery moves to the network pill.
 
 - **Bar** controls overlap hiding, reveal and hide delays, hover actions and the opening blur. Fullscreen windows hide the bar until the pointer rests at the edge. The default reveal takes 85 ms to trigger. The bar stays visible over the pills and waits 450 ms after the pointer leaves before hiding.
-- **Widgets** controls weather, individual resource meters, AI usage, music, the headphone name, the tray shortcut and clipboard history. Weather takes priority as space fills up. Luma tightens meter spacing and keeps overflow readings in More.
+- **Widgets** controls weather, individual resource meters, AI usage, music, the headphone name, the tray shortcut and clipboard history. In **Widgets → Widget priority**, use the arrows to change the order of Weather, CPU, AI usage, Memory and GPU within each side. Higher entries get space first. **Reset order** restores the defaults.
 - **Today** controls the background, weather city, up to six world clock time zones, notification previews, headphone alerts and the duration of message previews.
 
 Open **Today → Background** and choose a swatch to change the mesh gradient on all displays. [Ember](previews/today-ember.png) is the default. The [background picker](previews/today-settings.png) also offers Tide, Lagoon, Iris, Juniper and Obsidian. The calendar and weather panels share the same palette. When music artwork is visible, its colors take precedence.
@@ -83,7 +83,7 @@ Click **Brightness** to adjust the displays GNOME and the installed brightness e
 - **Notifications** shows recent previews and opens the source when selected. Luma settings can hide message previews. Do Not Disturb and the lock screen suppress previews.
 - **System tray** opens from the chevron when Ubuntu AppIndicators has active apps, or from More. Select an app or its menu button to access its controls.
 
-Click the blue processor, pink graphics chip or violet memory module to open Activity. CPU shows a full-width history chart and logical CPU load. GPU shows NVIDIA utilization and video memory when available. RAM leads with used, available and total memory. Memory readings automatically use MB or GB. CPU and RAM process rows show exact values and a bar scaled to the highest reading in that list. Installed app icons appear when a process can be matched. Switch between the three from the tabs. The compact graphs show up to 13 samples and the detail graphs hold up to 40. A graph starts fresh when its metric has been hidden everywhere.
+Click the blue processor, pink graphics chip or violet memory module to open Activity. CPU shows a full-width history chart and logical CPU load. GPU uses NVIDIA NVML, AMD’s local busy counter or Intel i915/Xe counters. On hybrid systems Luma tries NVIDIA first. Intel shows the busiest engine across readable same-user DRM clients, which can exclude other users and recently started applications. Video memory appears only when the driver provides it. RAM leads with used, available and total memory. Memory readings automatically use MB or GB. CPU and RAM process rows show exact values and a bar scaled to the highest reading in that list. Installed app icons appear when a process can be matched. Switch between the three from the tabs. The compact graphs show up to 13 samples and the detail graphs hold up to 40. A graph starts fresh when its metric has been hidden everywhere.
 
 During playback the center shows artwork, title, a moving playback indicator and the clock. The indicator pauses with the track, on hidden bars and when GNOME animations are off. The clock capsule expands into the panel and folds back into place. It can reverse direction mid-animation. With animations disabled, the panel opens and closes immediately. The expanded panel includes a larger cover, artist, playback progress when available, transport controls and world clocks. Playing Spotify takes priority over another playing source. When a player provides no artwork, a music icon takes its place. The player uses GNOME's MPRIS metadata. Timing is sampled when opening or changing the track or playback state, then estimated locally. Reopen the card to resynchronize after seeking.
 
@@ -94,7 +94,7 @@ The helper loads local JPEG, PNG or WebP covers and recognized Spotify image IDs
 Open **More → Luma settings → Diagnostics** or run `~/.local/bin/luma-desktop doctor` from the affected GNOME session. **Recheck** refreshes the results and **Copy report** copies a summary for troubleshooting. The report contains display sizes and widget states, without account identifiers, paths, clipboard contents or usage values.
 
 - **Bar layout** shows switches that are off and which widgets moved to **More** on each screen. A hidden bar can pause readings.
-- **Readings** checks local CPU and memory counters, NVIDIA utilization and whether GNOME can find the Codex CLI. The check uses existing Codex readings when available and makes no account request. If the CLI is found but no limits arrive, check `codex login status` and the profile used by Luma. AMD and Intel GPU readings remain unsupported.
+- **Readings** checks local CPU and memory counters, available GPU counters and whether the Codex CLI is installed. Luma looks in PATH and common local, npm, nvm, fnm, mise, Volta, Bun, pnpm, Snap and Homebrew locations. The check uses existing Codex readings when available and makes no account request. If the CLI is found but no limits arrive, check `codex login status` and the profile used by Luma. A CLI installed in an unusual location can be linked into `~/.local/bin`.
 - **System** lists the core packages and suggests a repair command if one is missing. The shared readings helper needs D-Bus. If psutil disappears after installation, the affected readings retry every 30 seconds while requested. Codex, GPU and weather can keep working.
 
 From the extracted Luma directory, run a standalone check before installation. This also works when the installed copy predates Diagnostics.
@@ -167,7 +167,7 @@ Click outside an open widget to dismiss it. Click another Luma control to switch
 | Clipboard | Press **Ctrl + F9**. Pick an item to copy it, then paste normally. A star saves or removes a pin. Pause stops capture. Clear recent keeps pins. |
 | Clock and music | Hover or click the center capsule for playback controls, date, calendar, notifications and world clocks. The expanded panel draws a slow gradient from the cover colors behind the player and widgets. The gradient settles when paused or when GNOME animations are disabled. |
 | System | Scroll over the rightmost controls for volume. Click the network pill for Flow. The separate sound pill opens the sound panel directly. |
-| Activity | Click CPU, GPU or RAM for the metric's detail view. CPU process percentages are relative to one logical CPU. GPU reports the first NVIDIA GPU. |
+| Activity | Click CPU, GPU or RAM for the metric's detail view. CPU process percentages are relative to one logical CPU. GPU reports the first supported adapter with readable counters. |
 | AI usage | Open the shared Claude and Codex pill to compare weekly and session limits. |
 | Headphones and IEMs | Connecting Bluetooth headphones, a 3.5 mm plug or a recognized USB audio adapter expands the center pill on the focused display for 5.5 seconds. Click to dismiss early. The card respects Do Not Disturb, full-screen apps and reduced motion. |
 | WhatsApp | Choose Personal or Business to focus its existing window or open it. Recognized account notifications briefly show the account in the center pill on the focused display when its bar is visible. Click the alert to switch to that account. Luma follows Do Not Disturb. If a configured launcher is missing, Luma uses Chrome profiles `Default` and `Profile 1` respectively. |
@@ -182,7 +182,7 @@ Luma listens for BlueZ connection events and shows the device name and available
 
 Luma stores up to 15 recent text or image items in memory, subject to a 40 MiB total recent-item budget and 12 MiB per item. It supports PNG, JPEG and WebP. Explicit pins are local, **unencrypted** user-only files under `~/.local/share/luma/pins/`. Avoid pinning passwords. Apps can mark clipboard content sensitive, but some apps omit those hints. The clipboard widget ignores marked sensitive types. Unpinned entries disappear when the extension unloads, including when GNOME unloads extensions during locking.
 
-Luma records its changes under `~/.local/state/luma/`. While active it suppresses enabled conflicting panel, dock, workspace, Spotify and clipboard extensions. It pauses Diodon collection through its settings. It leaves both previous histories in place. A user-level login check restores the recorded settings if Luma fails to load. The original managers retain their own persistence policies when restored.
+Luma records its changes under `~/.local/state/luma/`. While active it temporarily disables Ubuntu Dock, Dash to Dock and Dash to Panel, plus known conflicting panel, workspace, Spotify and clipboard extensions. Diagnostics reports other active dock extensions. Luma restores the entries it disabled when you turn it off. It pauses Diodon collection through its settings. It leaves both previous histories in place. A user-level login check restores the recorded settings if Luma fails to load. The original managers retain their own persistence policies when restored.
 
 To return only clipboard management to your previous tools, run the following. Change `false` to `true` to resume Luma history.
 
@@ -207,7 +207,7 @@ The helper uses the Codex CLI app server to request account rate limits using th
 | Ubuntu 26.04 · GNOME Shell 50 · Wayland | Graphical setup, activation, desktop handover and removal passed in isolated sessions. |
 | Ubuntu 24.04 · GNOME Shell 46 · Wayland | Activation and removal passed with Ubuntu 24.04 Shell and Mutter packages on a 26.04 host. The mixed environment logged runtime warnings. A clean 24.04 desktop check remains open. |
 | Other GNOME versions and Xorg | Outside the current test matrix. |
-| GPU monitoring | NVIDIA with NVML. CPU and memory work independently. |
+| GPU monitoring | NVIDIA NVML, AMD amdgpu sysfs and Intel i915/Xe DRM clients. CPU and memory work independently. |
 | Wired and Bluetooth audio | 3.5 mm jack, recognized USB audio adapters and Bluetooth connection events. Battery detail depends on the device. |
 | Multiple displays | Tested with three virtual displays. Physical hotplug and fractional scaling need broader testing. |
 

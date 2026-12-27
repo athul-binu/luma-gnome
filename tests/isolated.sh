@@ -55,7 +55,14 @@ PY
     export WAYLAND_DISPLAY=luma-test GDK_BACKEND=wayland
     DEST="$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
     DEST="$DEST/releases/$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["luma-build"])' "$DEST/metadata.json")"
-    if [[ -z "${LUMA_SETUP_TEST:-}" && -z "${LUMA_RELOAD_TEST:-}" && -e "$ROOT/tests/probe.js" ]]; then
+    if [[ -n "${LUMA_WIDGET_TEST:-}" ]]; then
+        if [[ -n "${LUMA_SCALE_TEST:-}" ]]; then
+            gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
+        fi
+        cp "$ROOT/tests/widgets.js" "$DEST/probe.js"
+        sed -i '1i import {probe} from "./probe.js";' "$DEST/extension.js"
+        sed -i '/this.hidePanel();/a\            probe(this);' "$DEST/extension.js"
+    elif [[ -z "${LUMA_SETUP_TEST:-}" && -z "${LUMA_RELOAD_TEST:-}" && -e "$ROOT/tests/probe.js" ]]; then
         # Feed the same status-line protocol Claude Code supplies, using only fixture data.
         /usr/bin/python3 -B "$DEST/claude_connect.py" connect
         now=$(date +%s)
@@ -110,6 +117,18 @@ if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
 fi
 if [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
     /usr/bin/python3 -B "$ROOT/tests/reload.py"
+    exit
+fi
+if [[ -n "${LUMA_WIDGET_TEST:-}" ]]; then
+    if [[ -n "${LUMA_SCALE_TEST:-}" ]]; then
+        /usr/bin/python3 -B "$ROOT/tests/scale.py" 2>&1
+    fi
+    for n in $(seq 1 90); do
+        if [[ -f "$RUN/done" ]] || ! kill -0 "$shell" 2>/dev/null; then break; fi
+        sleep .4
+    done
+    grep -Ei 'LUMA widgets|JS ERROR|widget test|Extension luma@.*Error' "$RUN/shell.log" || true
+    grep -qs passed "$RUN/done"
     exit
 fi
 for n in $(seq 1 390); do

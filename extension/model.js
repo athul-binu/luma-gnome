@@ -67,9 +67,27 @@ export function capacity(width, scale = 1, ratio = 1) {
     const side = (width / scale / 2 - 155) / Math.max(1,ratio);
     // Reserve room for the largest media capsule, launcher and workspace indicator.
     const slots = Math.max(1, Math.floor((side - 126) / 36));
-    const metrics = side >= 695 ? ['cpu', 'gpu', 'ram', ...quotaKeys] :
-        side >= 545 ? ['cpu', 'ram'] : side >= 438 ? ['cpu'] : [];
-    return {slots, metrics, compact: side < 438};
+    return {slots, metrics:['cpu','gpu','ram',...quotaKeys], compact: side < 438};
+}
+
+// Allocate in user order. Fit as many summaries as possible before restoring
+// secondary detail. Every width includes the gap next to that pill.
+export function fitWidgets(space, items) {
+    const selected = [];
+    for (const item of items) {
+        if (item.small > space) continue;
+        space -= item.small;
+        selected.push(item);
+    }
+    const detailed = new Set();
+    for (const item of selected) {
+        const extra = item.full-item.small;
+        if (extra <= space) {
+            space -= extra;
+            detailed.add(item.key);
+        }
+    }
+    return {visible:new Set(selected.map(item=>item.key)),detailed,space};
 }
 
 export function meterVisible(bar, key) {

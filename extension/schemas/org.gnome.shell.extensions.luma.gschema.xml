@@ -27,6 +27,7 @@
   </key>
   <key name="hover-previews" type="b"><default>true</default></key>
   <key name="focus-blur" type="b"><default>true</default></key>
+  <key name="widget-order" type="as"><default>['weather','cpu','ai','ram','gpu']</default></key>
   <key name="show-weather" type="b"><default>true</default></key>
   <key name="show-cpu" type="b"><default>true</default></key>
   <key name="show-gpu" type="b"><default>true</default></key>

@@ -48,6 +48,8 @@ jobs:
         run: npm test
       - name: Verify ZIP, graphical setup, desktop activation and removal
         run: bash tests/release.sh
+      - name: Verify adaptive widgets and cold opening on three monitors
+        run: LUMA_WIDGET_TEST=1 bash tests/isolated.sh
       - name: Save tested package
         if: matrix.ubuntu == '24.04'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

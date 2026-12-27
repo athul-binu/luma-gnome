@@ -231,11 +231,38 @@ export default class LumaPreferences extends ExtensionPreferences {
         spin(reveal,'hide-delay','Hide delay','Milliseconds after leaving the bar',50);
 
         const widgets = page('Widgets','view-grid-symbolic');
-        const meters = group(widgets,'Bar widgets','Weather has priority. Extra readings are available in More.');
+        const meters = group(widgets,'Bar widgets','Compact summaries keep readings visible. Extra widgets are available in More.');
         for (const [key,title] of [
             ['show-weather','Weather'], ['show-cpu','CPU'], ['show-gpu','GPU'],
             ['show-ram','Memory'],
         ]) toggle(meters,key,title);
+        const priority = group(widgets,'Widget priority','Move a widget up to keep it visible first. Order applies within each side of the clock.');
+        const names = {weather:'Weather',cpu:'CPU',ai:'AI usage',ram:'Memory',gpu:'GPU'};
+        const order = ()=>[...new Set([...settings.get_strv('widget-order'),...Object.keys(names)])]
+            .filter(key=>Object.hasOwn(names,key));
+        const positions = Object.keys(names).map((_,i)=>{
+            const row = new Adw.ActionRow();
+            for (const delta of [-1,1]) {
+                const move = new Gtk.Button({icon_name:delta<0?'go-up-symbolic':'go-down-symbolic',
+                    tooltip_text:delta<0?'Move up':'Move down',valign:Gtk.Align.CENTER,
+                    sensitive:i+delta>=0 && i+delta<Object.keys(names).length});
+                move.connect('clicked',()=>{
+                    const keys = order();
+                    [keys[i],keys[i+delta]] = [keys[i+delta],keys[i]];
+                    settings.set_strv('widget-order',keys);
+                });
+                row.add_suffix(move);
+            }
+            priority.add(row);
+            return row;
+        });
+        const renderOrder = ()=>order().forEach((key,i)=>positions[i].title=(i+1)+'. '+names[key]);
+        renderOrder();
+        const orderId = settings.connect('changed::widget-order',renderOrder);
+        window.connect('close-request',()=>{settings.disconnect(orderId); return false;});
+        const reset = new Gtk.Button({label:'Reset order',valign:Gtk.Align.CENTER});
+        reset.connect('clicked',()=>settings.reset('widget-order'));
+        priority.set_header_suffix(reset);
         const ai = group(widgets,'AI usage','Choose which providers share the AI usage pill.');
         toggle(ai,'show-codex','Codex');
         toggle(ai,'show-claude','Claude');

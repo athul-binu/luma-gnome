@@ -286,7 +286,8 @@ export async function probe(ext) {
         assert(!ext.feed.keys.length, 'Hidden demand');
         small.show(true);
         await wait(320);
-        assert(ext.feed.keys.join() === 'cpu','Small demand '+ext.feed.keys);
+        const onBar = small.metrics.filter(key=>(['codex','claude'].includes(key) ? small.ai : small.stats[key]).visible);
+        assert(onBar.includes('cpu') && ext.feed.keys.join()===onBar.sort().join(),'Small demand '+ext.feed.keys);
         const cb = St.Clipboard.get_default();
         cb.set_text(St.ClipboardType.CLIPBOARD,'Luma pinned sample');
         await wait(220);

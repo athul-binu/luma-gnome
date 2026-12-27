@@ -62,7 +62,7 @@ export default class Luma extends Extension {
             if (this.settings.get_boolean('clipboard-enabled'))
                 this.history = new History(() => this.pane?.update('history'), previous?.history);
             const listen = (obj, event, fn) => connect(obj, event, fn, this.cleanup);
-            for (const key of ['pill-width','pill-height','bottom-bar','weather-city','cities',
+            for (const key of ['pill-width','pill-height','widget-order','bottom-bar','weather-city','cities',
                 'show-weather','show-cpu','show-gpu','show-ram','show-codex','show-claude','show-device-name']) {
                 listen(this.settings,'changed::'+key,()=>{
                     this.resizeTimer = cancel(this.resizeTimer);
@@ -295,8 +295,8 @@ export default class Luma extends Extension {
                 ready:!!this.feed.ready,
                 displays:meterLayout(this.bars,disabled),
                 disabled,
-                hasCodex:!!GLib.find_program_in_path('codex') ||
-                    GLib.file_test(GLib.get_home_dir()+'/.local/bin/codex',GLib.FileTest.IS_EXECUTABLE),
+                docks:Main.extensionManager.getUuids().filter(id=>/dock|dash-to-panel/i.test(id) &&
+                    Main.extensionManager.lookup(id)?.state===1),
                 codex:codex?.length ? 'available' : codex === null ? 'unavailable' : 'idle',
             });
         }});

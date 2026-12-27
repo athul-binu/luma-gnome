@@ -22,6 +22,7 @@ except (ImportError, OSError):
     # A package removed after installation must not take down unrelated widgets.
     psutil = None
 from earbuds import Headsets
+from providers import Graphics, find_codex
 from claude_usage import CONNECTION, claude
 
 NAME = 'org.gnome.Shell.Extensions.Luma'
@@ -61,11 +62,16 @@ def usage(reply):
 
 
 def codex():
-    cli = shutil.which('codex') or str(Path.home() / '.local/bin/codex')
+    cli = find_codex()
+    if not cli:
+        return None
+    env = os.environ.copy()
+    # npm wrappers often use /usr/bin/env node. Use the same Node installation.
+    env['PATH'] = os.path.dirname(cli) + os.pathsep + env.get('PATH',os.defpath)
     # Only request the supported account limit summary. No token files or chat logs.
     with subprocess.Popen([cli, 'app-server', '--listen', 'stdio://'],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          cwd='/', bufsize=0) as server, selectors.DefaultSelector() as poll:
+                          cwd='/', env=env, bufsize=0) as server, selectors.DefaultSelector() as poll:
         def send(method, params, ident=None):
             msg = dict(method=method, params=params)
             if ident:
@@ -235,7 +241,7 @@ class Readings(dbus.service.Object):
         self.enabled, self.busy, self.generations = set(), set(), dict.fromkeys(PERIOD, 0)
         self.latest, self.timers = {}, {}
         self.workers = ThreadPoolExecutor(max_workers=5)
-        self.gpu = Nvidia()
+        self.gpu = Graphics(Nvidia())
         self.writing = False
         self.usage_cache = None
         self.images = {}
@@ -384,6 +390,8 @@ class Readings(dbus.service.Object):
             else:
                 self.publish(key, value, metrics=metrics)
             interval = PERIOD[key] if value is not None else (60 if key == 'codex' else max(12, PERIOD[key]))
+            if key == 'gpu' and metrics and metrics.get('estimate'):
+                interval = 1
             self.schedule(key, interval)
         return False
 

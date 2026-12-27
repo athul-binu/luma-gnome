@@ -211,8 +211,26 @@ export class Pane {
         });
     }
 
+    // Let the capsule move before mapping a cold panel's expensive rows.
+    // Share the existing timeline and finish before the content fades in.
+    revealRows(progress) {
+        if (!this.staged) return;
+        const {rows,total} = this.staged;
+        const pending = Math.max(0,Math.floor(total*(1-progress/.30)));
+        if (rows.length<=pending) return;
+        // Live weather or Flow updates can replace rows during the morph.
+        const children = this.content.get_children();
+        while (rows.length>pending) {
+            const row = rows.shift();
+            if (children.includes(row)) row.show();
+        }
+        if (!rows.length) this.staged = null;
+    }
+
     show(start) {
         const p = this.actor;
+        const stageRows = !this.built && this.sidePill && !start &&
+            ['flow','stats','weather','usage'].includes(this.kind) && St.Settings.get().enable_animations;
         this.slot = this.anchor===this.bar.clock ? 1 : this.bar.left.contains(this.anchor) ? 0 : 2;
         this.dead=false;
         if (!this.built) {
@@ -220,7 +238,10 @@ export class Pane {
         } else {
             if (this.prewarmed) {
                 this.layoutTimer = cancel(this.layoutTimer);
-                for (const row of this.pendingRows) row.show();
+                const rows = this.pendingRows;
+                if (rows.length && !start && St.Settings.get().enable_animations)
+                    this.staged = {rows,total:rows.length};
+                else for (const row of rows) row.show();
                 this.pendingRows = null;
                 p.remove_clip();
                 p.can_focus = true;
@@ -249,6 +270,13 @@ export class Pane {
         else if (this.kind==='flow') this.controls.resume();
         this.agenda?.show();
         this.built=true;
+        if (stageRows) {
+            const rows = this.content.get_children().filter(child=>child.visible);
+            if (rows.length) {
+                this.staged = {rows,total:rows.length};
+                for (const row of rows) row.hide();
+            }
+        }
         if (this.sidePill) p.show();
         p.ensure_style();
         if (modal) {
@@ -938,9 +966,10 @@ export class Pane {
         return ()=>{
             const value=this.feed.get('gpu');
             const info=detail();
-            name.text=info?.device || 'NVIDIA graphics';
+            name.text=info?.device || 'Graphics processor';
             usage.text=reading(this.feed,'gpu');
-            state.text=value===null || this.feed.retries ? 'Unavailable · See Diagnostics' :
+            state.text=info?.estimate ? (value===null ? 'Sampling Intel engines…' : 'Busiest engine · visible clients') :
+                value===null || this.feed.retries ? 'Unavailable · See Diagnostics' :
                 value===undefined ? 'Measuring utilization…' : 'GPU utilization';
             dial.visible=activity.visible=graph.visible=value!==null;
             if (graph.visible) {
@@ -1450,6 +1479,7 @@ export class Pane {
     destroy(instant) {
         if (this.dead) return;
         this.dead = true;
+        this.revealRows(1);
         this.controls?.suspend();
         this.artworkBackdrop?.stop();
         this.timer=cancel(this.timer);

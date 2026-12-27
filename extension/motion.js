@@ -196,7 +196,9 @@ export class ClockMotion {
         const bounds = from.bounds.slice();
         if (!opening && !sidePill && bar.shown)
             this.returning = {start:from.bounds[2],width:to[2],at:0,progress:0};
+        const staged = opening && !!this.pane.staged;
         const draw = time => {
+            if (staged && time>0) this.pane.revealRows(time);
             const geometry = opening ? easeOut(time) : smooth(overlay ? clamp((time-.06)/.94) : time);
             const content = overlay
                 ? smooth(clamp(opening ? (time-.2)/.58 : (time-.04)/.64))
@@ -213,6 +215,13 @@ export class ClockMotion {
             if (overlay && bar.shown)
                 this.surface.opacity = Math.round(255*smooth(clamp(opening ? time/.22 : (1-time)/.26)));
             for (let i=0;i<4;i++) bounds[i] = mix(from.bounds[i],to[i],geometry);
+            if (staged) {
+                // Row allocations arrive over several frames. Accelerate the
+                // vertical reveal after the horizontal motion has begun.
+                const vertical = easeOut(time*time);
+                bounds[3] = mix(from.bounds[3],Math.max(from.bounds[3],to[3]),vertical);
+                bounds[1] = bar.bottom ? bar.y+bar.h-bounds[3] : bar.y;
+            }
             if (this.returning) {
                 const r = this.returning;
                 r.progress = geometry;
@@ -248,6 +257,7 @@ export class ClockMotion {
     }
 
     settle() {
+        if (this.pane.staged) this.pane.revealRows(1);
         const {actor} = this.pane;
         this.clearBlur();
         this.origin.opacity = 0;

@@ -4,7 +4,7 @@ import St from 'gi://St';
 import UPower from 'gi://UPowerGlib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {batteryReading,chip,quotaIcon,cover,glass,plot,usageRings,whatsappIcon} from './design.js';
-import {appList, capacity, memorySize, overlap, quotaKeys, quotaWindows} from './model.js';
+import {appList, capacity, fitWidgets, memorySize, overlap, quotaKeys, quotaWindows} from './model.js';
 import {after, animate, box, button, cancel, center, icon, label, row} from './support.js';
 import {weatherSymbol} from './day.js';
 
@@ -161,6 +161,14 @@ export class Bar {
             side.add_child(node);
         }
         if (providers.length) this.buildUsage(providers);
+        const widgets = {weather:this.weather,cpu:this.stats.cpu,ram:this.stats.ram,gpu:this.stats.gpu,ai:this.ai};
+        this.order = [...new Set([...owner.settings.get_strv('widget-order'),...Object.keys(widgets)])]
+            .filter(key=>Object.hasOwn(widgets,key) && widgets[key]);
+        this.widgets = widgets;
+        for (const key of this.order) {
+            const node = widgets[key];
+            node.get_parent().set_child_above_sibling(node,null);
+        }
         const tools = this.island(this.right);
         this.tray = this.small(tools,'System tray','pan-up-symbolic',b=>owner.open(this,'tray',b));
         this.tray.child.icon_name = this.bottom ? 'pan-up-symbolic' : 'pan-down-symbolic';
@@ -339,42 +347,65 @@ export class Bar {
     }
 
     fitSide(side) {
-        const choices = [this.weather,this.stats.cpu,this.ai,this.stats.ram,this.stats.gpu]
-            .filter(item=>item?.get_parent() === side);
+        const keys = this.order.filter(key=>this.widgets[key].get_parent()===side);
         const gap = pillGap*this.scale;
-        const controls = side.get_children().filter(child=>!choices.includes(child));
+        const controls = side.get_children().filter(child=>!keys.some(k=>this.widgets[k]===child));
         let free = this.m.width/2 - centerReserve*this.scale - controls.reduce((n,item)=>n+item.width+gap,-gap);
-        if (side === this.right && this.soundName.visible) free += this.soundName.width + 7*this.scale;
-        const widths = choices.map(pill=>pill.get_preferred_width(this.h)[1]+gap);
-        const count = choices.length - (choices.includes(this.weather) ? 1 : 0);
-        if (count) {
-            // Work from the unpadded sizes so a second allocation gives the
-            // same result even after shrinking or revealing a meter.
-            const spare = free - widths.reduce((sum,w)=>sum+w,0);
-            const current = side.meterPadding ?? this.readingPadding;
-            const roomPerSide = current + Math.floor(spare/(2*count*this.scale));
-            const padding = roomPerSide >= 4 ? Math.min(this.readingPadding,roomPerSide) : this.readingPadding;
-            if (padding !== current) {
-                for (const [i,pill] of choices.entries()) {
-                    if (pill === this.weather) continue;
-                    pill.child.style = 'padding: 0 '+padding+'px;';
-                    widths[i] += 2*(padding-current)*this.scale;
+        if (side === this.right && this.soundName.visible) free += this.soundName.width + gap;
+
+        const natural = node=>node.get_preferred_width(-1)[1];
+        const widths = keys.map(key=>{
+            const pill = this.widgets[key];
+            if (key==='weather') {
+                const width = natural(pill.child) + 24*this.scale + gap;
+                return {key,small:width-12*this.scale,full:width};
+            }
+            // Measure child actors directly, including those currently in More.
+            // Reserve three digits so a reading changing to 100% cannot evict itself.
+            const percent = label=>Math.max(natural(label),39*this.scale);
+            let main,extra;
+            if (key==='ai') {
+                const providers = quotaKeys.filter(k=>this.stats[k]);
+                main = (providers.length-1)*13*this.scale;
+                extra = 0;
+                for (const k of providers) {
+                    main += natural(this.stats[k].first_child)+gap+natural(this.charts[k]);
+                    extra += gap+percent(this.values[k]);
                 }
-                side.meterPadding = padding;
+            } else {
+                main = 16*this.scale+gap+percent(this.values[key]);
+                extra = gap+31*this.scale;
+                if (key==='ram' && this.hasRamSize) extra += gap+natural(this.ramGB);
             }
-        }
+            return {key,small:main+(key==='ai' ? 12 : 5)*this.scale+gap,full:main+extra+2*this.readingPadding*this.scale+gap};
+        });
+        const layout = fitWidgets(free,widths);
         let changed = false;
-        for (const [i,pill] of choices.entries()) {
-            const width = widths[i];
-            if (pill.visible !== (width<=free)) {
-                changed = true;
-                pill.visible = width<=free;
-                if (pill === this.weather) this.placeBattery();
+        for (const key of keys) {
+            const pill = this.widgets[key];
+            const full = layout.detailed.has(key);
+            if (key==='weather' && pill.detailed!==full) {
+                pill.detailed = full;
+                pill.style = full ? null : 'padding: 0 6px;';
+            } else if (pill.detailed!==full) {
+                pill.detailed = full;
+                pill.child.style = full ? 'padding: 0 '+this.readingPadding+'px;' :
+                    key==='ai' ? 'padding: 0 6px;' : 'padding: 0 4px; spacing: 4px;';
+                if (key==='ai') {
+                    for (const k of quotaKeys) if (this.values[k]) this.values[k].visible = full;
+                } else {
+                    this.charts[key].visible = full;
+                    if (key==='ram') this.ramGB.visible = full && !!this.hasRamSize;
+                }
             }
-            if (pill.visible) free -= width;
+            if (pill.visible!==layout.visible.has(key)) {
+                pill.visible = layout.visible.has(key);
+                changed = true;
+                if (key==='weather') this.placeBattery();
+            }
         }
         if (changed) this.owner.monitoring();
-        return free;
+        return layout.space;
     }
 
     spread(panelWidth = 0) {
@@ -489,8 +520,9 @@ export class Bar {
             if (key === 'ram') {
                 const m = feed.readings.get('ram')?.metrics;
                 const used = m?.total - m?.available;
-                this.ramGB.visible = Number.isFinite(used) && used >= 0;
-                if (this.ramGB.visible) this.ramGB.text = memorySize(used);
+                this.hasRamSize = Number.isFinite(used) && used >= 0;
+                if (this.hasRamSize) this.ramGB.text = memorySize(used);
+                this.ramGB.visible = this.hasRamSize && this.stats.ram.detailed!==false;
             }
             if (this.values[key].text !== value) this.values[key].text = value;
             if (quotaKeys.includes(key)) {

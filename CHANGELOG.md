@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.39.0 · 2026-12-27
+
+This is Luma’s first stable release, extension version 39.
+
+- Prioritize the widgets that matter on each side of the bar. Narrow displays use compact readings and keep overflow in More.
+- First clicks begin expanding the pill while the contents load in stages. Existing hover preparation and reduced motion are preserved.
+- Added AMD utilization, Intel engine estimates, common Codex CLI installation paths, and reversible handover for Dash to Dock and Dash to Panel.
+- Intel statistics cover readable applications only. AMD requires a readable driver busy counter. Physical AMD hardware and cable hotplug still need testing.
 
 ### Installation and updates
 
@@ -10,6 +17,8 @@
 - The compact Ubuntu ZIP includes setup and a separate SHA-256 checksum. The source archive retains the gallery and development tests.
 
 ### Desktop
+
+- Includes the v38 USB-C IEM and DSP headphone detection improvements and the option to remember ambiguous USB audio outputs.
 
 - Flow, Weather, system meters and AI usage start preparing after a short hover. Luma prepares one panel at a time and discards unused work after four seconds. Clicking immediately still opens the widget without waiting for a timer.
 - Wired IEMs and recognized USB audio adapters can trigger the same connection animation as Bluetooth headphones. Switching between available outputs keeps the current card in place.

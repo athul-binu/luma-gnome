@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+from providers import Graphics, devices, find_codex
 
 UUID = 'luma@athul.local'
 ROOT = Path(__file__).resolve().parent
@@ -72,44 +73,41 @@ def missing_packages(rows):
 
 
 def gpu_check():
-    vendors = set()
-    for file in Path('/sys/class/drm').glob('card[0-9]*/device/vendor'):
-        try:
-            vendors.add(file.read_text().strip().lower())
-        except OSError:
-            continue
-    if vendors and '0x10de' not in vendors:
-        names = [name for code,name in [('0x1002','AMD'),('0x8086','Intel')] if code in vendors]
-        return check('Readings','GPU','info',(' / '.join(names) or 'Non-NVIDIA GPU') +
-                     ' detected. Luma currently supports NVIDIA readings only.')
     try:
         from readings import Nvidia
     except ImportError:
         return check('Readings','GPU','warning','Repair the Python dependencies first.')
-    gpu = Nvidia()
+    gpu = Graphics(Nvidia())
     try:
-        value, _ = gpu.read()
-    except OSError as exc:
-        if 'libnvidia-ml.so' in str(exc):
-            return check('Readings','GPU','warning','NVIDIA NVML is unavailable. Check your NVIDIA driver.')
-        return check('Readings','GPU','warning','NVML could not access the first GPU. Check nvidia-smi.')
-    except AttributeError:
-        return check('Readings','GPU','warning','The NVIDIA driver lacks a required NVML function.')
+        value, details = gpu.read()
+    except (OSError,AttributeError,ValueError):
+        vendors = {v for v,_ in devices()}
+        if '0x10de' in vendors:
+            detail = 'NVIDIA counters unavailable. Check the driver with nvidia-smi.'
+        elif '0x8086' in vendors:
+            detail = 'Intel detected. No readable i915 or Xe counters for your running applications.'
+        elif '0x1002' in vendors:
+            detail = 'AMD detected. The driver does not expose a readable gpu_busy_percent.'
+        else:
+            detail = 'No supported GPU counters found.'
+        return check('Readings','GPU','warning',detail)
     finally:
         gpu.close()
+    if details.get('estimate'):
+        return check('Readings','GPU','ok','Intel DRM counters readable. Estimates the busiest engine across accessible clients.')
     if value is None:
         return check('Readings','GPU','warning','The driver did not report GPU utilization.')
-    return check('Readings','GPU','ok','NVIDIA utilization is readable through NVML.')
+    return check('Readings','GPU','ok',(details.get('device') or 'NVIDIA')+' utilization is readable.')
 
 
 def codex_check(live):
     # Prefer the desktop environment's view over an interactive terminal's PATH.
-    found = shutil.which('codex') or shutil.which('codex', path=str(Path.home()/'.local/bin'))
+    found = find_codex()
     if live.get('codex') == 'available':
         return check('Readings','Codex','ok','The helper received account limits.')
     if not live.get('hasCodex',bool(found)):
         detail = ('Found in Terminal, but GNOME cannot find it.' if found else 'Codex CLI was not found.')
-        return check('Readings','Codex','warning',detail+' Make codex available in ~/.local/bin or the desktop PATH.')
+        return check('Readings','Codex','warning',detail+' Install Codex CLI or link its executable in ~/.local/bin.')
     if live.get('codex') == 'unavailable':
         return check('Readings','Codex','warning','CLI found, but no limits were returned. Check codex login status and the selected profile.')
     return check('Readings','Codex','info','CLI found. Open AI usage and recheck to verify quota data.')
@@ -172,6 +170,9 @@ def diagnostics():
         rows.append(check('Readings','CPU and memory','warning','System counters unavailable. Check python3-psutil.'))
     else:
         rows.append(check('Readings','CPU and memory','ok','Local CPU and memory counters are readable.'))
+    if live.get('docks'):
+        rows.append(check('Session','Dock conflict','warning',
+                          'Still active: '+', '.join(live['docks'])+'. Disable the extra dock in GNOME Extensions.'))
     rows.extend([gpu_check(),codex_check(live)])
     missing = missing_packages(rows)
     if missing:

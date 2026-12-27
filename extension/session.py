@@ -11,6 +11,7 @@ from gi.repository import Gio, GLib
 
 UUID = 'luma@athul.local'
 CONFLICTS = (
+    'dash-to-dock@micxgx.gmail.com', 'dash-to-panel@jderose9.github.com',
     'ubuntu-dock@ubuntu.com', 'hidetopbar@mathieu.bidon.ca', 'openbar@neuromorph',
     'panel-workspace-scroll@polymeilex.github.io', 'space-bar@luchrioh',
     'spotify-controls@Sonath21', 'clipboard-indicator@tudmotu.com',

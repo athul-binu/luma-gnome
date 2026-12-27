@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {activation,appList,capacity,demand,memorySize,meterLayout,overlap,parseAppointment,quotaWindows,search,wiredHeadset} from '../extension/model.js';
+import {activation,appList,capacity,fitWidgets,demand,memorySize,meterLayout,overlap,parseAppointment,quotaWindows,search,wiredHeadset} from '../extension/model.js';
 const onboard = 'alsa_output.pci-0000_00_1f.3.analog-stereo';
 const usb = 'alsa_output.usb-Fiio-00.analog-stereo';
 assert.deepEqual(wiredHeadset(onboard, 50, 'analog-output-headphones', 'Built-in Audio', 'internal'),
@@ -55,6 +55,8 @@ assert.ok(capacity(1366).slots>=10);
 const bars=[1920,1920,1366].map(width=>({...capacity(width),shown:true}));
 assert.deepEqual(demand(bars,null),['claude','codex','cpu','gpu','ram']);
 bars[0].shown=bars[1].shown=false;
+bars[2].stats={ram:{visible:false},gpu:{visible:false}};
+bars[2].ai={visible:false};
 assert.deepEqual(demand(bars,null),['cpu']);
 assert.deepEqual(demand(bars,'more'),['claude','codex','cpu','disk','gpu','ip','ram']);
 bars[2].shown=false;
@@ -74,7 +76,12 @@ const windows = [{minutes:300,used:34},{minutes:10080,used:58},{minutes:10080,la
 assert.deepEqual(quotaWindows(windows).map(w=>w.used),[58,34,10]);
 assert.equal(windows[0].used,34);
 assert.deepEqual(quotaWindows(undefined),[]);
-assert.deepEqual(capacity(1366).metrics,['cpu']);
+assert.deepEqual(capacity(1366).metrics,capacity(1920).metrics);
+const sizes=[{key:'cpu',small:80,full:120},{key:'ram',small:80,full:180},{key:'ai',small:110,full:190}];
+assert.deepEqual([...fitWidgets(190,sizes).visible],['cpu','ram']);
+assert.deepEqual([...fitWidgets(190,[...sizes].reverse()).visible],['ai','ram']);
+assert.deepEqual([...fitWidgets(310,sizes).detailed],['cpu']);
+assert.equal(fitWidgets(60,sizes).visible.size,0);
 assert.deepEqual(demand(bars,'display'),['displays']);
 assert.deepEqual(demand(bars,'usage'),['claude','codex']);
 assert.deepEqual(demand([{shown:true,metrics:['codex','claude'],ai:{visible:false}}],null),[]);
