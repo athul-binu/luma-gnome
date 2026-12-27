@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""User-initiated updates from a published GitHub release or a trusted ZIP."""
+"""User-initiated updates from a stable release, main (Beta) or a trusted ZIP."""
 import argparse
 import hashlib
 import http.client
@@ -88,6 +88,7 @@ def github(directory, development=False):
     """Resolve one revision and use it for both the check and download."""
     ref = f'{API}/git/ref/heads/main' if development else f'{API}/releases/latest'
     client = 'https'
+    # A graphical session can have a shorter PATH than the user's terminal.
     gh = ['gh','api','--hostname','github.com','-H','Accept: application/vnd.github.raw+json']
 
     def fetch(path):
@@ -100,7 +101,10 @@ def github(directory, development=False):
     except PermissionError:
         # Authentication stays inside the user's existing GitHub or Git client.
         head = None
-        if shutil.which('gh'):
+        cli = shutil.which('gh') or shutil.which('gh',path=os.pathsep.join(
+            [str(Path.home()/'.local/bin'),'/usr/local/bin','/usr/bin','/snap/bin']))
+        if cli:
+            gh[0] = cli
             try:
                 client = 'gh'
                 head = fetch(ref)
@@ -233,12 +237,22 @@ def run(directory, *, archive=None, check=False, expected=None, development=Fals
     return dict(result,state='updated',message=f'Luma v{version} installed and hot-reloaded.')
 
 
+def selected_channel(args):
+    if args.file:
+        return None
+    if args.channel:
+        return args.channel
+    from session import luma_settings
+    return luma_settings().get_string('update-channel')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check',action='store_true',help='Check for updates without installing')
     source = parser.add_mutually_exclusive_group()
     source.add_argument('--file',type=Path,metavar='ZIP',help='Install a local ZIP from a trusted source')
-    source.add_argument('--development',action='store_true',help='Use the development branch instead of a stable release')
+    source.add_argument('--channel',choices=('stable','beta'),help='Override the channel saved in Settings for this command')
+    source.add_argument('--development',dest='channel',action='store_const',const='beta',help='Alias for --channel beta')
     parser.add_argument('--json',action='store_true',help='Output the result as JSON')
     parser.add_argument('--expect',help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -247,7 +261,10 @@ def main():
         if os.geteuid() == 0:
             raise UpdateError('Run the update as your desktop user.')
         with tempfile.TemporaryDirectory(prefix='luma-update-') as temp:
-            result = run(Path(temp),archive=args.file,check=args.check,expected=args.expect,development=args.development)
+            channel = selected_channel(args)
+            result = run(Path(temp),archive=args.file,check=args.check,expected=args.expect,development=channel=='beta')
+            if channel:
+                result['channel'] = channel
     except (UpdateError,RuntimeError) as exc:
         result = dict(state='error',message=str(exc))
     except (ImportError,subprocess.CalledProcessError):

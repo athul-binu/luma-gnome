@@ -85,6 +85,39 @@ class UpdateTests(unittest.TestCase):
             self.assertTrue(network.call_args_list[0].args[1].endswith('/git/ref/heads/main'))
             self.assertEqual((candidate,revision),(self.version,self.revision))
 
+    def test_private_beta_uses_github_cli_outside_desktop_path(self):
+        self.package()
+        def cli(args,cwd,output=None):
+            self.assertEqual(args[:2],['/snap/bin/gh','api'])
+            self.assertEqual(cwd,self.root)
+            if args[-1].endswith('/git/ref/heads/main'):
+                return json.dumps(dict(object=dict(sha=self.revision)))
+            self.assertIn(self.revision,args[-1])
+            if '/contents/' in args[-1]:
+                return json.dumps(self.version)
+            self.assertTrue(args[-1].endswith('/zipball/'+self.revision))
+            output.write(self.archive.read_bytes())
+        with patch.object(update,'public_get',side_effect=PermissionError), \
+                patch.object(update.shutil,'which',side_effect=[None,'/snap/bin/gh']), \
+                patch.object(update,'command',side_effect=cli):
+            candidate,revision,download = update.github(self.root,development=True)
+            self.assertEqual((candidate,revision),(self.version,self.revision))
+            downloaded = self.root/'beta.zip'
+            download(downloaded)
+            self.assertEqual(downloaded.read_bytes(),self.archive.read_bytes())
+
+    def test_cli_respects_saved_channel_and_one_time_overrides(self):
+        with patch('session.luma_settings') as saved, patch.object(update,'run',return_value={
+                'state':'current','message':'OK'}) as run, patch('builtins.print'):
+            saved.return_value.get_string.return_value='beta'
+            for args,beta in [([],True),(['--channel','stable'],False),(['--channel','beta'],True),
+                              (['--development'],True),(['--file','offline.zip'],False)]:
+                with patch.object(sys,'argv',['update.py','--check',*args]):
+                    self.assertEqual(update.main(),0)
+                self.assertEqual(run.call_args.kwargs['development'],beta)
+            saved.assert_called_once()
+            saved.return_value.get_string.assert_called_once_with('update-channel')
+
     def test_no_downgrade_or_unreviewed_change(self):
         download = Mock()
         with patch.object(deploy,'installed_metadata',return_value=self.version), \

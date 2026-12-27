@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Luma Setup
+Comment=Install, update or remove the Luma desktop bar for your account
+Exec=/usr/bin/luma-setup
+Icon=io.github.athul_binu.LumaSetup
+Terminal=false
+Categories=GNOME;GTK;Settings;DesktopSettings;
+Keywords=GNOME;Shell;Extension;Bar;Dock;
+StartupNotify=true

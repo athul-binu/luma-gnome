@@ -3,6 +3,7 @@ name: Release checks
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -37,55 +38,84 @@ jobs:
         run: |
           sudo apt-get update
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            gnome-shell "$DOCK" diodon gsettings-desktop-schemas dconf-service dbus-x11 \
+            gnome-shell gjs "$DOCK" diodon gsettings-desktop-schemas dconf-service dbus-x11 \
             libglib2.0-bin libgl1-mesa-dri gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-upowerglib-1.0 \
-            python3-gi python3-dbus python3-pil python3-psutil fonts-dejavu-core xvfb xauth unzip
+            python3-gi python3-dbus python3-pil python3-psutil fonts-dejavu-core xvfb xauth unzip dpkg desktop-file-utils
       - name: Check JavaScript and settings
         run: |
           for file in extension/*.js tools/*.js; do node --check "$file"; done
           glib-compile-schemas --strict --dry-run extension/schemas
       - name: Test model, services and update policy
         run: npm test
-      - name: Verify ZIP, graphical setup, desktop activation and removal
-        run: bash tests/release.sh
+      - name: Test the GNOME update channel selector
+        run: bash tests/updates.sh
+      - name: Build and verify both packages, desktop handover, ZIP updates and hot reload
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          bash tests/release.sh dist/ubuntu
+      - name: Install and remove the setup app on the disposable runner
+        run: |
+          sudo apt-get install --no-remove -y ./dist/ubuntu/Luma-Ubuntu-v*.deb
+          test -x /usr/bin/luma-setup
+          xvfb-run -a /usr/bin/luma-setup --help
+          bash tests/setup.sh /usr/share/luma-setup
+          sudo apt-get remove -y luma-setup
+          test ! -e /usr/bin/luma-setup
       - name: Verify adaptive widgets and cold opening on three monitors
         run: LUMA_WIDGET_TEST=1 bash tests/isolated.sh
-      - name: Save tested package
+      - name: Save the tested Debian package, ZIP and checksums
         if: matrix.ubuntu == '24.04'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: luma-ubuntu
           path: |
-            dist/*.zip
-            dist/*.zip.sha256
+            dist/ubuntu/*.deb
+            dist/ubuntu/*.deb.sha256
+            dist/ubuntu/*.zip
+            dist/ubuntu/*.zip.sha256
           if-no-files-found: error
           retention-days: 14
 
-  draft:
-    if: github.event_name == 'workflow_dispatch' && inputs.draft
+  release:
+    if: >-
+      github.ref_type == 'tag' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft))
     needs: check
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: release-${{ github.ref }}
     permissions:
       contents: write
     steps:
       - name: Require an existing version tag
         run: |
           [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]] || {
-            echo 'Select a release tag such as v0.9.0-beta.1 before requesting a draft.'
+            echo 'Use a version tag such as v0.40.0 or v0.41.0-beta.1.'
             exit 1
           }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: luma-ubuntu
           path: dist
-      - name: Create an unpublished draft with verified assets
+      - name: Release both tested packages and their checksums
         env:
           GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
+          set -euo pipefail
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          [[ "$commit" == "$GITHUB_SHA" ]] || { echo 'The tag changed during testing.'; exit 1; }
           cd dist
-          sha256sum --check *.zip.sha256
+          packages=(Luma-Ubuntu-v*.deb)
+          [[ ${#packages[@]} == 1 && -f "${packages[0]}" ]]
+          base=${packages[0]%.deb}
+          for file in "$base.deb" "$base.zip"; do
+            [[ -f "$file" && -f "$file.sha256" ]]
+            sha256sum --check "$file.sha256"
+          done
           flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          if [[ "$DRAFT" == true ]]; then flags+=(--draft); fi
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --draft "${flags[@]}" --generate-notes --title "Luma $GITHUB_REF_NAME" \
-            *.zip *.zip.sha256
+            --verify-tag "${flags[@]}" --generate-notes --title "Luma $GITHUB_REF_NAME" \
+            "$base.deb" "$base.deb.sha256" "$base.zip" "$base.zip.sha256"

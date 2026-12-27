@@ -1,6 +1,15 @@
 # Luma for Ubuntu
 
-Extract this ZIP into a new folder. In Files, right-click **Luma Setup.sh** and choose **Run as a Program**. If the file isn't executable, use **Properties → Permissions** to allow execution or open a terminal in the extracted folder and run `sh "Luma Setup.sh"`.
+Choose one installer for Ubuntu 24.04 or 26.04 with GNOME Shell 46 or 50. Both use the same setup window and install Luma for your account.
+
+### Ubuntu package (.deb)
+
+1. Open the downloaded `.deb` in Ubuntu's package installer and approve installation. You can also run `sudo apt install ./Luma-Ubuntu-v42.deb` in the download folder, using the actual filename.
+2. Open **Luma Setup** from the applications menu or run `luma-setup` as your regular desktop user. Installing the package adds the setup application and its dependencies. Each user chooses whether to enable Luma.
+
+### ZIP
+
+Extract the ZIP into a new folder. In Files, right-click **Luma Setup.sh** and choose **Run as a Program**. If the file isn't executable, use **Properties → Permissions** to allow execution or open a terminal in the extracted folder and run `sh "Luma Setup.sh"`.
 
 ## Set up
 
@@ -13,8 +22,14 @@ The command-line installer in tools/install.py skips these pages and uses the ex
 
 ## Update or remove
 
-Open **More → Luma settings → Updates** to check for stable releases. To try a beta, choose the trusted ZIP directly. Do not extract it for the built-in updater.
+Open **More → Luma settings → Updates**. Choose **Stable** for published releases or **Beta** for newer test builds from the main branch. Click **Check for updates**, then click **Install** for the version shown. Reopen Settings to see any new controls.
 
-Run **Luma Setup.sh** again and choose **Remove Luma** to restore desktop integrations and remove Luma. The optional erase switch also removes your settings and pinned clipboard items. Leave it off to keep them.
+Private updates need a signed-in GitHub CLI with repository access. You can also use **Choose ZIP…** with a trusted ZIP, including when upgrading from an older version without the channel picker. Leave the ZIP intact for the built-in updater.
+
+The built-in updater hot-reloads compatible updates for your account. Installing a newer `.deb` refreshes the setup application. Reopen **Luma Setup** and choose **Update Luma** to apply its bundled version. **Choose ZIP…** accepts ZIP files only.
+
+For full removal, first reopen **Luma Setup** or run **Luma Setup.sh** and choose **Remove Luma** to restore desktop integrations and remove Luma. The optional erase switch also removes your settings and pinned clipboard items. Leave it off to keep them.
+
+If you installed the Ubuntu package, you can then run `sudo apt remove luma-setup`. Removing just the package leaves each user's extension in place. Reinstall the package or open the ZIP setup window if you still need to remove the extension.
 
 If you cannot use the desktop, press **Ctrl + Alt + F3**, sign in with your regular account and run `~/.local/bin/luma-desktop restore`. This disables Luma and keeps the installed files. You can also remove it from the extracted folder with `/usr/bin/python3 -B tools/uninstall.py --yes`.

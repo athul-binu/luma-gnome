@@ -7,12 +7,19 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--release', action='store_true', help='Bundle only setup and runtime files')
+parser.add_argument('--release', action='store_true', help='Build the setup ZIP and Debian package with checksums')
+parser.add_argument('--zip-only', action='store_true', help='Skip the Debian package for a ZIP-only release')
 parser.add_argument('--output', type=Path, help='Write the ZIP here')
 args = parser.parse_args()
-version = json.loads((root/'extension/metadata.json').read_text())['version']
+if args.zip_only and not args.release:
+    parser.error('--zip-only requires --release')
+metadata = json.loads((root/'extension/metadata.json').read_text())
+version = metadata['version']
 name = f'Luma-Ubuntu-v{version}.zip' if args.release else 'Luma-Ubuntu.zip'
 out = args.output or root.parent/name
+if out.suffix != '.zip':
+    parser.error('--output must name a .zip file')
+out.parent.mkdir(exist_ok=True, parents=True)
 files = ['Luma Setup.sh','SETUP.md']
 if args.release:
     sections = ('extension',)
@@ -23,6 +30,7 @@ else:
     files += ['README.md','VERIFICATION.md','VISUAL-REVIEW.md','CHANGELOG.md',
               'CONTRIBUTING.md','SECURITY.md','package.json']
     files += [str(path.relative_to(root)) for path in (root/'.github').rglob('*.yml')]
+    files += [str(path.relative_to(root)) for path in (root/'packaging').iterdir() if path.is_file()]
 files += [name for name in ('LICENSE','NOTICE','THIRD_PARTY.md') if (root/name).is_file()]
 for section in sections:
     for source in (root/section).rglob('*'):
@@ -43,5 +51,10 @@ with zipfile.ZipFile(out) as check:
         raise RuntimeError('Failed package integrity check')
     print(out,len(check.namelist()),'files')
 if args.release:
-    digest = hashlib.sha256(out.read_bytes()).hexdigest()
-    out.with_suffix('.zip.sha256').write_text(f'{digest}  {out.name}\n')
+    artifacts = [out]
+    if not args.zip_only:
+        from deb import build
+        artifacts.append(build(root, out, metadata))
+    for package in artifacts:
+        digest = hashlib.sha256(package.read_bytes()).hexdigest()
+        package.with_name(package.name+'.sha256').write_text(f'{digest}  {package.name}\n')

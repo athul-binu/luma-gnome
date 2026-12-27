@@ -80,11 +80,11 @@ def set_array(settings, key, values):
         Gio.Settings.sync()
 
 
-def clipboard_enabled():
+def luma_settings():
     sources = Gio.SettingsSchemaSource.new_from_directory(
         str(Path(__file__).resolve().parent / 'schemas'), Gio.SettingsSchemaSource.get_default(), False)
     schema = sources.lookup('org.gnome.shell.extensions.luma', False)
-    return Gio.Settings.new_full(schema, None, None).get_boolean('clipboard-enabled')
+    return Gio.Settings.new_full(schema, None, None)
 
 
 def resume_diodon(state, diodon):
@@ -199,7 +199,7 @@ def main():
         info = shell_info()
         state = int(info.get('state',0))
         if state == 1 and is_enabled(shell) and action in ('adopt','guard'):
-            adopt(shell, diodon, clipboard_enabled())
+            adopt(shell, diodon, luma_settings().get_boolean('clipboard-enabled'))
         elif not is_enabled(shell) or state in (3,4) or (action=='guard' and state != 1):
             release(shell, diodon)
 

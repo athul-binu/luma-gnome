@@ -1,0 +1,6 @@
+luma-setup ({version}-1) unstable; urgency=medium
+
+  * Package Luma v{version} with the graphical per-user setup assistant.
+  * Keep GNOME activation, updates and removal in the user's session.
+
+ -- Athul Binu <athul-binu@users.noreply.github.com>  {date}

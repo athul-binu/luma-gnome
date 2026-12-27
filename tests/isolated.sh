@@ -29,6 +29,18 @@ if [[ "$HOME" == /tmp/luma-session.*/home && "$HOME" = "$RUN/home" && -n "$DBUS_
     elif [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
         mkdir "$RUN/project"
         cp -r "$ROOT/tools" "$ROOT/extension" "$RUN/project/"
+        if [[ -n "${LUMA_RELEASE_ZIP:-}" ]]; then
+            # A disposable older version lets the CLI install the untouched
+            # release ZIP over the Debian payload using its normal version gate.
+            /usr/bin/python3 -B - "$RUN/project/extension/metadata.json" <<'PY'
+import json, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+metadata = json.loads(path.read_bytes())
+metadata['version'] -= 1
+path.write_text(json.dumps(metadata))
+PY
+        fi
         sed -i 's/Headsets(dbus.SystemBus()/Headsets(dbus.SessionBus()/' "$RUN/project/extension/readings.py"
         /usr/bin/python3 -B "$RUN/project/tools/install.py"
     else

@@ -69,6 +69,20 @@ wait_for(lambda: status()['hot_reload'] and status()['handover'])
 original = status()
 assert original['active'] and not original['pending']
 
+if os.environ.get('LUMA_RELEASE_ZIP'):
+    archive = Path(os.environ['LUMA_RELEASE_ZIP'])
+    check = json.loads(subprocess.check_output([control,'update','--check','--json','--file',archive]))
+    assert check['state']=='available' and check['version']==original['installed_version']+1
+    subprocess.run([control,'update','--file',archive,'--expect',check['revision']],check=True)
+    upgraded = status()
+    assert upgraded['active'] and upgraded['hot_reload'] and not upgraded['pending']
+    assert upgraded['running_version']==upgraded['installed_version']==check['version']
+    assert upgraded['build']!=original['build']
+    assert (target/'extension.js').read_bytes()==(project/'tools/loader.js').read_bytes()
+    original = upgraded
+    (source/'metadata.json').write_bytes((Path(os.environ['ROOT'])/'extension/metadata.json').read_bytes())
+    print('Released ZIP hot-reloaded over the simulated older Debian installation',flush=True)
+
 
 def verify_doctor():
     rows = json.loads(subprocess.check_output([control,'doctor','--json'],timeout=12))

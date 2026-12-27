@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Graphical setup for the extracted Luma package."""
+"""Graphical setup for both the installed Ubuntu package and extracted ZIP."""
 import json
 import os
 from pathlib import Path
@@ -106,7 +106,7 @@ class Setup(Adw.ApplicationWindow):
             missing = doctor.missing_packages(rows)
             blocked = any(row['state'] == 'error' for row in rows)
             version = json.loads((ROOT/'extension/metadata.json').read_text())['version']
-            self.group.add(Adw.ActionRow(title='Luma v' + str(version),
+            self.group.add(Adw.ActionRow(title='Bundled Luma v' + str(version),
                                          subtitle='GNOME Shell · ' + rows[0]['detail']))
             if not missing and not blocked and not self.installed:
                 self.group.add(Adw.ActionRow(title='Ready to set up',
@@ -122,13 +122,13 @@ class Setup(Adw.ApplicationWindow):
                     self.error.set_label(str(exc))
                     self.buttons('Close', self.close)
                     return
-                self.group.add(Adw.ActionRow(title='Installed version ' + str(installed),
+                self.group.add(Adw.ActionRow(title='Installed for this account · v' + str(installed),
                                               subtitle='Reinstalling or updating preserves your preferences.'))
                 remove = Gtk.Button(label='Remove Luma…', halign=Gtk.Align.START, css_classes=['flat'])
                 remove.connect('clicked', lambda *_: self.show_page('remove'))
                 self.body.append(remove)
                 if installed > version:
-                    self.error.set_label('Your installed version is newer than this package.')
+                    self.body.append(text('Your bar is newer than this installer. Use Updates in Luma settings to check for newer versions.'))
                     self.buttons('Close', self.close)
                     return
             if blocked:
@@ -198,7 +198,9 @@ class Setup(Adw.ApplicationWindow):
             self.toggle('show-claude', 'Claude usage', 'Uses local readings after you connect Claude Code separately.')
             self.buttons('Install Luma', lambda: self.run_tool('install.py', '--first-run'), 'widgets')
         elif name == 'remove':
-            self.page('Remove Luma?', 'Restore the desktop, disconnect Luma’s Claude integration if configured and remove the extension and its launchers. Settings and saved pins stay on this computer by default.')
+            self.page('Remove Luma for this account?', 'Restore the desktop, disconnect Luma’s Claude integration if configured and remove the extension and its launchers. Settings and saved pins stay on this computer by default.')
+            if ROOT == Path('/usr/share/luma-setup'):
+                self.body.append(text('Luma Setup stays installed. You can remove the luma-setup package separately.'))
             erase = Adw.SwitchRow(title='Also erase settings and pins', subtitle='This permanently deletes your saved Luma clipboard items.')
             self.group.add(erase)
             self.buttons('Remove Luma', lambda: self.run_tool('uninstall.py', '--yes',

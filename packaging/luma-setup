@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+unset LD_LIBRARY_PATH
+exec /usr/bin/python3 -B /usr/share/luma-setup/tools/setup.py "$@"

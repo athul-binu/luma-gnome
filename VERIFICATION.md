@@ -1,5 +1,23 @@
 # Luma verification
 
+## Version 42 Ubuntu and ZIP installers
+
+On Ubuntu 26.04, both packages reproduced byte-for-byte with the same source timestamp. The ZIP-only build produced the same ZIP. The release test compared the extension, loader, setup tools and icon across both formats and verified their SHA-256 checksums.
+
+APT simulated the install without removing packages. A temporary dpkg root with local dependency metadata and fakeroot exercised installation, configuration and removal. The GTK test ran from that installation and from both extracted packages. The package installs no GNOME extension globally and runs no maintainer scripts.
+
+In a disposable GNOME Shell 50 session, the CLI checked and applied the real v42 ZIP over a copy of the Debian payload with its version lowered to simulate an older installation. The live build changed without a pending restart. The loader tests also covered settings, clipboard preservation, helper restart, rollback and the sign-in fallback for incompatible loaders.
+
+Local workflow checks used a simulated GitHub CLI for stable, beta, release candidate and draft cases. Missing or damaged assets and mismatched tags blocked the release step. See [Release checks](https://github.com/athul-binu/luma-gnome/actions/workflows/release.yml) for hosted Ubuntu 24.04 and 26.04 results by commit.
+
+## Version 40 update channels
+
+The GTK test in `tests/updates.sh` uses a temporary home, session bus and two local builds. It checks that Stable is the default, changing channels clears the previous offer, and each install uses the revision shown at check time. It verifies that the CLI sees the saved channel and switching back to Stable cannot downgrade Beta.
+
+Disposable GNOME Shell 50 sessions upgraded v37 and v39 to the v40 ZIP using the check and install calls from Settings. Both hot-reloaded without a pending restart. The separate loader suite verified rollback. A signed-in GitHub CLI retrieved and validated both the private v0.39.0 release source and the main branch snapshot.
+
+The release job's shell steps were exercised with a simulated GitHub CLI. Stable, beta, release candidate and manual draft cases selected the expected options. Invalid tags, changed revisions and checksum failures blocked publication.
+
 ## Version 39 compact widgets and first clicks
 
 Three fresh GNOME Shell 50.1 sessions per version alternated builds. A virtual pointer moved to each pill 20 ms before dispatching a click with the cache empty. Median milliseconds to the first painted width change over one pixel were measured on software-rendered outputs.

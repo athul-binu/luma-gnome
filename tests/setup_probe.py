@@ -9,7 +9,9 @@ root = Path.home().parent
 if not (str(root).startswith('/tmp/luma-setup.') and Path.home() == root/'home'
         and os.environ.get('XDG_DATA_HOME') == str(root/'data') and os.environ.get('DBUS_SESSION_BUS_ADDRESS')):
     sys.exit('Run bash tests/setup.sh')
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
+app_root = Path(sys.argv[1]).resolve()
+os.chdir(app_root)
+sys.path.insert(0, str(app_root/'tools'))
 from setup import Adw, GLib, Setup, deploy
 
 app = Adw.Application(application_id='io.github.athul_binu.LumaSetupTest')
@@ -61,6 +63,8 @@ wait()
 assert window.current == 'done' and target.exists() and control.exists() and guard.exists()
 assert setting('weather-city') == "'London'" and setting('bottom-bar') == 'true'
 assert setting('clipboard-enabled') == setting('notification-previews') == setting('show-codex') == 'false'
+assert (target/'extension.js').read_bytes() == (app_root/'tools/loader.js').read_bytes()
+assert (target/'update.py').read_bytes() == (app_root/'extension/update.py').read_bytes()
 window.show_page('welcome')
 step('welcome')
 wait()

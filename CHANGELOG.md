@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased · v42
+
+- Install the Ubuntu package and open **Luma Setup** from Applications. The ZIP remains available. Both install the same per-user extension and support live updates and rollback.
+- Release checks build both formats on Ubuntu 24.04 and 26.04 and publish each installer with its own SHA-256 checksum on version tags.
+
+## v0.40.0 · 2026-12-27
+
+- Choose Stable or Beta under **Luma settings → Updates**. Stable follows published releases. Beta checks for newer builds on main. Switching channels clears any pending install offer and keeps your installed version.
+- The CLI follows your saved choice and accepts a one-time `--channel stable` or `--channel beta` override. Trusted ZIP updates still work offline.
+- Pushing a version tag now publishes the tested ZIP and checksum after both Ubuntu jobs pass. Beta and release candidate tags publish as prereleases.
+
 ## v0.39.0 · 2026-12-27
 
 This is Luma’s first stable release, extension version 39.

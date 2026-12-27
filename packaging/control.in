@@ -1,0 +1,16 @@
+Package: luma-setup
+Version: {version}-1
+Architecture: all
+Section: gnome
+Priority: optional
+Maintainer: Athul Binu <athul-binu@users.noreply.github.com>
+Homepage: https://github.com/athul-binu/luma-gnome
+Installed-Size: {installed_size}
+Depends: gnome-shell (>= 46), libglib2.0-bin, python3 (>= 3.11), python3-gi, python3-dbus, python3-psutil, python3-pil, gir1.2-glib-2.0, gir1.2-upowerglib-1.0, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4)
+Description: Graphical installer for the Luma desktop bar
+ Open Luma Setup as a desktop user to install, update or remove Luma
+ for that account. Supports GNOME Shell {shells} on Ubuntu.
+ .
+ The extension and its built-in updater run in the user session. Removing
+ this package removes the setup application. To restore the desktop, use
+ Remove Luma in the application before removing this package.

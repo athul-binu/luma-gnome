@@ -49,6 +49,14 @@
   <key name="weather-city" type="s"><default>'Thiruvananthapuram'</default></key>
   <key name="notification-previews" type="b"><default>true</default></key>
   <key name="manage-session" type="b"><default>false</default></key>
+  <key name="update-channel" type="s">
+   <choices>
+    <choice value="stable"/>
+    <choice value="beta"/>
+   </choices>
+   <default>'stable'</default>
+   <summary>Source for online Luma updates</summary>
+  </key>
   <key name="codex-home" type="s"><default>''</default></key>
   <key name="whatsapp-business-profile" type="s"><default>'Profile 1'</default></key>
  </schema>

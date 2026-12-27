@@ -121,7 +121,12 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py --install-deps
 
 ### Graphical setup
 
-Extract a trusted ZIP and run **Luma Setup.sh** from the extracted folder. Choose a position, widgets and privacy preferences before installing. Reopen setup to update or remove Luma. [Setup and removal guide](SETUP.md)
+Download one installer from [GitHub Releases](https://github.com/athul-binu/luma-gnome/releases/latest).
+
+- **Ubuntu package (.deb)** — Install the package, then open **Luma Setup** from Applications. APT handles dependencies. For example, run `sudo apt install ./Luma-Ubuntu-v42.deb` from the download folder, substituting the filename you downloaded.
+- **ZIP** — Extract the archive and run **Luma Setup.sh** from the extracted folder.
+
+Both use the same per-user installer. Choose a position, widgets and privacy preferences before installing. The Ubuntu package owns only the setup application and its bundled files. Luma keeps its live extension and updater in your account. Use **Remove Luma** in setup before removing the `luma-setup` package. [Setup and removal guide](SETUP.md)
 
 ### Command-line installation
 
@@ -133,21 +138,28 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py
 
 ### Updating from v34 onwards
 
-Open **More → Luma settings → Updates**. Click **Check for updates** or **Choose ZIP…**, review the version and click **Install**. For a local update, choose the original ZIP without extracting it. Only use packages from a trusted source. They contain code that runs in your desktop session.
+Open **More → Luma settings → Updates**. Choose an update channel, click **Check for updates**, review the version and click **Install v…**. Reopen Settings after the update to load new controls.
+
+- **Stable** is the default and checks the latest published GitHub release. It skips drafts and prereleases.
+- **Beta** checks for a newer extension version on the `main` branch. Changes can reach testers before a stable release. Switching back to Stable keeps the installed version until a newer stable release is published.
+
+Private online updates require repository access and a signed-in GitHub CLI. On versions before v40, use **Check for updates** to install the stable release with the channel picker. You can also use **Choose ZIP…** with a trusted, unextracted Luma ZIP. Local updates work offline and keep your channel selection.
 
 The terminal commands work from any folder. Use `~/.local/bin/luma-desktop` if the command is outside your PATH.
 
 ```sh
 luma-desktop update --check
 luma-desktop update
+luma-desktop update --channel beta --check
+luma-desktop update --channel stable
 luma-desktop update --file ~/Downloads/Luma-Ubuntu.zip
 ```
 
-The online updater checks the latest published stable GitHub release on request. Private releases require an authorized GitHub CLI. If no release is visible, use a trusted ZIP from the maintainer. ZIP updates work offline and are also how testers can try a beta. Developers can explicitly select the main branch with `luma-desktop update --development --check` and `luma-desktop update --development`.
+Checks run on request. The CLI uses the channel saved in Settings. The `--channel` option overrides it for one command. The older `--development` option is an alias for `--channel beta`.
 
 The updater only installs a higher version. It checks compatibility and dependencies, stages the files, and hot-reloads the bars, styles, settings schema and readings helper when the current loader supports it. Your apps stay open. Luma closes open popovers and keeps clipboard history and its paused state in memory. Reopen the preferences window to pick up preferences changes. If Luma is inactive or the loader changed, the updater reports that a new sign-in is needed.
 
-For maintainers, increase `version` in `extension/metadata.json` for each upgrade, including a stable release following a beta. Build the ZIP and checksum with `/usr/bin/python3 -B tools/package.py --release` from a clean checkout of the tested revision. Publish the release at that exact tag. To load local edits at the same version, run `tools/install.py` from the source directory.
+For maintainers, increase `version` in `extension/metadata.json` for each upgrade, including a stable release following a different beta build. Pushing a [version tag](CONTRIBUTING.md#prepare-a-release) starts the release checks and publishes the tested Debian package, ZIP and both SHA-256 checksums after both Ubuntu jobs pass. To load local edits at the same version, run `tools/install.py` from the source directory.
 
 Each distinct build has its own folder so GNOME can load changed imports even at the same version number. Identical installs skip the switch. If importing or starting the new code fails during a live update, the installer restores the previous release. GNOME caches imported JavaScript until sign-out. Changes to the small Shell loader itself still require a new session.
 

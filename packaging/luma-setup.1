@@ -1,0 +1,22 @@
+.TH LUMA-SETUP 1
+.SH NAME
+luma-setup \- install and manage the Luma GNOME Shell extension
+.SH SYNOPSIS
+.B luma-setup
+.SH DESCRIPTION
+Run this graphical assistant as your regular desktop user.
+It checks GNOME compatibility, lets you choose widgets and privacy settings,
+and installs Luma for your account.
+You may need to sign out and back in after the first installation.
+.SH UPDATES
+Use the Updates page in Luma settings or run
+.B ~/.local/bin/luma-desktop update
+to update an existing installation.
+You can also reopen the assistant after upgrading the Ubuntu package.
+.SH REMOVAL
+Choose Remove Luma in the assistant before removing the luma-setup package.
+Uninstalling the package alone leaves existing per-user installations in place.
+.SH FILES
+.TP
+.I /usr/share/luma-setup/SETUP.md
+Setup, removal and recovery instructions.
