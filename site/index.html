@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c11">
+  <title>Luma, a dynamic desktop bar for GNOME</title>
+  <meta name="description" content="Try Luma’s floating app dock, clock and quick controls for Ubuntu. Explore the widget animations and see how Luma works before installing.">
+  <link rel="icon" type="image/png" sizes="48x48" href="assets/luma-favicon.png">
+  <link rel="apple-touch-icon" href="assets/luma-graphite.png">
+  <link rel="preload" href="assets/glass.webp" as="image">
+  <link rel="stylesheet" href="luma.css">
+  <script defer src="widgets.js"></script>
+  <script defer src="tour.js"></script>
+</head>
+<body>
+  <a class="skip" href="#widgets">Skip to widgets</a>
+  <header>
+    <a class="brand" href="#tour"><img src="assets/luma-graphite.png" width="192" height="192" alt="">Luma</a>
+    <button class="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="navigation"><i data-icon="menu"></i></button>
+    <nav id="navigation" aria-label="Main">
+      <a href="#tour" aria-current="location">Tour</a>
+      <a href="#widgets">Widgets</a>
+      <a href="#compatibility">Compatibility</a>
+    </nav>
+  </header>
+  <main>
+    <div id="tour">
+      <section class="tour-heading" aria-label="Luma tour">
+        <div class="opening">
+          <div class="intro">
+            <h1 id="headline">Your desktop, <span>in one bar.</span></h1>
+            <div class="pitch hero-bottom">
+              <p>A floating dock, clock and quick controls for GNOME.</p>
+              <div class="actions">
+                <a class="primary" id="watch" href="assets/showcase.mp4" aria-haspopup="dialog" aria-label="Watch video with sound, 30 seconds">
+                  <i data-icon="play"></i>Watch video <span>0:30</span>
+                </a>
+                <button id="play">Try the tour</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tour-caption" hidden>
+          <div><strong id="scene-name"></strong><p id="scene-description"></p></div>
+          <div class="transport">
+            <button aria-label="Previous scene" id="scene-prev"><i data-icon="prev"></i></button>
+            <button aria-label="Pause tour" id="pause"></button>
+            <button aria-label="Next scene" id="scene-next"><i data-icon="next"></i></button>
+            <button aria-label="End tour" id="end"><i data-icon="x"></i></button>
+          </div>
+        </div>
+      </section>
+      <section class="player" id="desktop" aria-label="Interactive desktop">
+        <div class="desktop" data-wall="glass">
+          <img class="scenery" data-paper="glass" src="assets/glass.webp" alt="" fetchpriority="high">
+          <noscript><img class="fallback-bar" src="assets/gnome/bar.webp" alt="Luma bar on GNOME"></noscript>
+          <div class="bar" role="group" aria-label="Luma on GNOME, captured with sample data">
+            <div class="left">
+              <button data-open="apps" aria-label="Preview app search" aria-controls="expanded"><img src="assets/gnome/pill-apps.webp" width="79" height="35" alt=""></button>
+              <button class="dock" data-open="apps" aria-label="Preview pinned apps" aria-controls="expanded"><img src="assets/gnome/pill-dock.webp" width="284" height="35" alt=""></button>
+              <button data-open="cpu" aria-label="Preview CPU activity" aria-controls="expanded"><img src="assets/gnome/pill-cpu.webp" width="116" height="35" alt=""></button>
+              <button data-open="ram" aria-label="Preview RAM activity" aria-controls="expanded"><img src="assets/gnome/pill-ram.webp" width="168" height="35" alt=""></button>
+            </div>
+            <button class="clock" data-open="today" aria-label="Open Today" aria-controls="expanded"><img src="assets/gnome/pill-today.webp" width="162" height="35" alt=""></button>
+            <div class="right">
+              <button data-open="weather" aria-label="Preview weather and battery" aria-controls="expanded"><img src="assets/gnome/pill-weather.webp" width="131" height="35" alt=""></button>
+              <button data-open="ai" aria-label="Preview AI usage" aria-controls="expanded"><img src="assets/gnome/pill-ai.webp" width="205" height="35" alt=""></button>
+              <button data-open="gpu" aria-label="Preview GPU activity" aria-controls="expanded"><img src="assets/gnome/pill-gpu.webp" width="116" height="35" alt=""></button>
+              <button data-open="alerts" aria-label="Preview notifications" aria-controls="expanded"><img src="assets/gnome/pill-alerts.webp" width="119" height="35" alt=""></button>
+              <button data-open="sound" aria-label="Preview sound" aria-controls="expanded"><img src="assets/gnome/pill-sound.webp" width="40" height="35" alt=""></button>
+              <button data-open="flow" aria-label="Preview Flow quick controls" aria-controls="expanded"><img src="assets/gnome/pill-flow.webp" width="38" height="35" alt=""></button>
+            </div>
+          </div>
+          <button id="expanded" aria-label="Enlarge current capture" hidden></button>
+          <div class="progress" hidden aria-hidden="true"><span></span></div>
+        </div>
+        <div class="deck">
+          <div class="chapters" role="group" aria-label="Tour chapters">
+            <button data-chapter="overview" aria-pressed="true"><i data-icon="spark"></i>Overview</button>
+            <button data-chapter="today"><i data-icon="calendar"></i>Today</button>
+            <button data-chapter="timer"><i data-icon="time"></i>Timer</button>
+            <button data-chapter="focus"><i data-icon="focus"></i>Focus</button>
+            <button data-chapter="stash"><i data-icon="files"></i>File Stash</button>
+            <button data-chapter="music"><i data-icon="music"></i>Music</button>
+            <button data-chapter="headphones"><i data-icon="headphones"></i>Headphones</button>
+            <button data-chapter="flow"><i data-icon="wave"></i>Flow</button>
+            <button data-chapter="ai"><i data-icon="stars"></i>AI usage</button>
+          </div>
+          <div class="display-tools">
+            <button id="deck-play" aria-label="Play tour from desktop"><i data-icon="play"></i></button>
+            <div class="papers" role="group" aria-label="Desktop wallpaper">
+              <button data-paper="glass" aria-label="Ribbed glass" aria-pressed="true"><img src="assets/glass-small.webp" alt=""><i data-icon="check"></i></button>
+              <button data-paper="lagoon" aria-label="Lagoon mesh" aria-pressed="false"><img src="assets/lagoon-small.webp" alt=""><i data-icon="check"></i></button>
+              <button data-paper="ember" aria-label="Ember mesh" aria-pressed="false"><img src="assets/ember-small.webp" alt=""><i data-icon="check"></i></button>
+            </div>
+            <button id="fullscreen" aria-label="Enter full screen" hidden><i data-icon="expand"></i></button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section id="widgets" aria-labelledby="gallery-title">
+      <div class="gallery">
+        <div class="gallery-title">
+          <h2 id="gallery-title">Inside the bar.</h2>
+          <p>Pick a widget to watch it open in GNOME.</p>
+          <button id="motion" aria-label="Pause scrolling"></button>
+        </div>
+        <div class="wall" aria-label="Moving widget previews" role="group"></div>
+        <noscript>
+          <img src="assets/gnome/today.webp" alt="Today with Timer, Focus and File Stash">
+          <p>Open the clock for Today, check earbud batteries on connection, or switch audio outputs in Flow. Enable JavaScript for the interactive tour.</p>
+        </noscript>
+      </div>
+      <div class="widget-index">
+        <div class="directory">
+          <div class="filters" role="group" aria-label="Filter widgets"></div>
+          <div id="collection"></div>
+        </div>
+        <p class="sample">Captured in Luma v41 on GNOME Shell 50 with sample data. These replays don’t access your desktop or accounts.</p>
+      </div>
+    </section>
+    <section class="info" id="compatibility">
+      <div class="compat-copy">
+        <h2>Will it run on <br>my desktop?</h2>
+        <p>Luma is built for Ubuntu on Wayland. Check your version in <b>Settings → System → About</b>.</p>
+        <dl>
+          <dt>Ubuntu 26.04</dt><dd>GNOME Shell 50</dd>
+          <dt>Ubuntu 24.04</dt><dd>GNOME Shell 46</dd>
+        </dl>
+        <p class="fine">Setup and removal were tested on Ubuntu 26.04. The Shell 46 test used a newer host, so a clean Ubuntu 24.04 desktop still needs verification.</p>
+      </div>
+      <div class="questions">
+        <details><summary>What happens to my dock?</summary><p>Luma replaces the panel and Ubuntu Dock while it’s active. Each display gets its own bar. Pinned apps appear on every screen, and running windows stay with their monitor.</p></details>
+        <details><summary>Which features need extra hardware?</summary><p>GPU readings depend on driver support. Luma can use NVIDIA NVML, AMD’s busy counter or Intel i915 and Xe counters. CPU and memory work independently. Earbud battery details depend on the device. A 3.5 mm jack only reports whether a plug is present.</p></details>
+        <details><summary>What data does Luma use?</summary><p>Weather requests go to Open-Meteo when you choose a city. Clipboard history, message previews and AI usage are optional in graphical setup. Pinned clipboard items are saved unencrypted on your computer.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a class="brand" href="#tour"><img src="assets/luma-graphite.png" width="192" height="192" alt="">Luma</a>
+    <div class="author-links">
+      <a href="https://athulbinu.dev/" rel="author">athulbinu.dev <i data-icon="external"></i></a>
+      <a href="https://github.com/athul-binu" aria-label="Athul Binu on GitHub">GitHub <i data-icon="external"></i></a>
+    </div>
+    <a class="to-top" href="#tour" aria-label="Back to top" title="Back to top">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+    </a>
+  </footer>
+  <dialog id="showcase" aria-labelledby="film-title" aria-describedby="film-description">
+    <div class="film-heading">
+      <h2 id="film-title">Luma for GNOME</h2>
+      <button class="close" aria-label="Close video"><i data-icon="x"></i></button>
+    </div>
+    <p id="film-description" class="sr">The clock opens Today, earbuds connect and show their battery levels, and the bar expands to show music controls. A file drops into File Stash, then Flow opens Wi-Fi, sound and power controls. The soundtrack has instrumental music and interface sounds, with no speech.</p>
+    <div class="film-screen">
+      <video controls playsinline preload="none" width="1280" height="720" aria-labelledby="film-title"></video>
+      <p class="film-loading" role="status" hidden>Loading video…</p>
+      <p class="film-error" role="alert" hidden>Video unavailable. <a href="assets/showcase.mp4">Open the MP4 directly</a></p>
+    </div>
+  </dialog>
+  <dialog id="viewer" aria-labelledby="viewer-name">
+    <button class="close" aria-label="Close replay"><i data-icon="x"></i></button>
+    <div class="stage"></div>
+    <div class="viewer-meta"><div><h3 id="viewer-name"></h3><p></p></div>
+      <div class="transport">
+        <button id="previous" aria-label="Previous widget"><i data-icon="prev"></i></button>
+        <button id="replay"><i data-icon="replay"></i>Replay</button>
+        <button id="next" aria-label="Next widget"><i data-icon="next"></i></button>
+      </div>
+    </div>
+  </dialog>
+  <div class="sr" id="status" role="status"></div>
+</body>
+</html>

@@ -1,0 +1,31 @@
+@font-face{font-family:"Albert Sans";src:url(assets/fonts/albert-sans-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  color-scheme:dark;
+  --scrollbar:#516274;
+  --base:#090c11;--ink:#f9fafc;--lime:#d0fa32;--muted:#c3cad3;--line:#ffffff30;
+  --page: 74rem;
+  --edge: max(4.5%, (100% - var(--page)) / 2);
+  --nav: clamp(64px,6vw,4.4rem);
+  --face: "Albert Sans", sans-serif;
+  --ui-face: var(--face);
+  --screen-width: min(94%, 110rem);
+  --title-weight: 540;
+  --open: cubic-bezier(.2,.9,.3,1);
+  --clear: transparent;
+  --glass: #ffffff1c;
+  --outline: #ffffff7d;
+  --sky: #0f2e4b;
+  --screen: #0b1019;
+  --action-ink: #111707;
+  --action-hover: #e1ff76;
+  --control-shade: #0c1620b3;
+  --viewer: #111923;
+  --viewer-depth: #0007;
+  --scrim: #04070bcc;
+  --frame:20px;
+  --surface:#11161b;
+  --float:#070c12ef;
+  --secondary:#1c2530;
+  --deck-shadow:0 8px 26px #04081049;
+  --section-gap:clamp(80px,9vw,128px);
+}
