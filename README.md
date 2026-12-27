@@ -141,10 +141,12 @@ Click outside an open widget to dismiss it. Click another Luma control to switch
 | System | Scroll over the rightmost controls for volume. Click the network pill for Flow. The separate sound pill opens the sound panel directly. |
 | Activity | Click CPU, GPU or RAM for the metric's detail view. CPU process percentages are relative to one logical CPU. GPU reports the first NVIDIA GPU. |
 | AI usage | Open the shared Claude and Codex pill to compare weekly and session limits. |
-| Bluetooth headphones | Connecting headphones expands the center pill on the focused display for 5.5 seconds. Click to dismiss early. The card respects Do Not Disturb, full-screen apps and reduced motion. |
+| Headphones and IEMs | Connecting Bluetooth headphones, a 3.5 mm plug or a recognized USB audio adapter expands the center pill on the focused display for 5.5 seconds. Click to dismiss early. The card respects Do Not Disturb, full-screen apps and reduced motion. |
 | WhatsApp | Choose Personal or Business to focus its existing window or open it. Recognized account notifications briefly show the account in the center pill on the focused display when its bar is visible. Click the alert to switch to that account. Luma follows Do Not Disturb. If a configured launcher is missing, Luma uses Chrome profiles `Default` and `Profile 1` respectively. |
 
 ## Privacy and recovery
+
+Wired alerts use GNOME's audio events. The 3.5 mm jack reports plug presence only, so any wired headphones appear as **Wired IEM**. For USB-C, Luma shows the adapter name when available. Plugging earphones into an already connected adapter triggers an alert only if the adapter reports the jack change.
 
 Luma listens for BlueZ connection events and shows the device name and available battery readings. For paired earbuds it tries the Fast Pair battery stream, then the OnePlus, OPPO or realme battery query when the device advertises the corresponding service. The helper closes the link after this brief read. The card can show a single BlueZ percentage or just the connection state when individual levels are unavailable. Closed cases often omit their reading. [QuickBuds protocol reference](https://github.com/spizganed/QuickBuds/blob/main/docs/OPPO-PROTOCOL.md)
 

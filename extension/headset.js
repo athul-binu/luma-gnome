@@ -5,8 +5,9 @@ import {after, animate, box, cancel, center, label} from './support.js';
 import {batteryMeter} from './design.js';
 import {ClockMotion} from './motion.js';
 
-const artwork = new Gio.FileIcon({file: Gio.File.new_for_uri(import.meta.url).get_parent()
-    .resolve_relative_path('assets/earbuds.png')});
+const assets = Gio.File.new_for_uri(import.meta.url).get_parent().get_child('assets');
+const earbuds = new Gio.FileIcon({file: assets.get_child('earbuds.png')});
+const iem = new Gio.FileIcon({file: assets.get_child('iem.png')});
 
 function cell(name, percent) {
     const item = box('lu-headset-cell');
@@ -31,13 +32,14 @@ export class HeadsetCard {
             x:bar.m.x + Math.round((bar.m.width-width)/2), y:bar.bottom ? bar.y + bar.h - 122*bar.scale : bar.y,
             width, height:122 * bar.scale, reactive:true, clip_to_allocation:true,
         });
-        this.actor.add_child(new St.Icon({gicon:artwork, icon_size:76, y_align:center}));
+        this.actor.add_child(new St.Icon({gicon:device.connection ? iem : earbuds, icon_size:76, y_align:center}));
         const info = box('lu-headset-info', true, {x_expand:true, y_align:center});
         info.add_child(label('Connected', 'lu-headset-status'));
         const name = label(device.name, 'lu-headset-name', {width:width - 129*bar.scale});
         name.clutter_text.single_line_mode = true;
         info.add_child(name);
         this.readings = box('lu-headset-info', true);
+        if (device.connection) this.readings.add_child(label(device.connection, 'lu-caption'));
         info.add_child(this.readings);
         this.actor.add_child(info);
         this.actor.connect('button-press-event', () => {

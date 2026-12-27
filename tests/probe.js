@@ -382,6 +382,22 @@ export async function probe(ext) {
             assert(!small.preview && !ext.recentNotices().length,'Disabled preview still visible');
             ext.settings.set_boolean('notification-previews',true);
             messages.destroy();
+            const jack = {wired:{id:'wired:50',name:'Wired IEM',connection:'3.5 mm jack'}};
+            const previousWired = ext.wired;
+            ext.wired = null;
+            ext.syncWired([jack]);
+            assert(!ext.headset, 'Existing jack triggered an alert on startup');
+            ext.syncWired([]);
+            ext.syncWired([jack]);
+            const wiredCard = ext.headset;
+            assert(wiredCard && labels(wiredCard.actor).join()==='Connected,Wired IEM,3.5 mm jack',
+                'Wired connection card missing');
+            ext.syncWired([{...jack, active:true}]);
+            assert(ext.headset===wiredCard, 'Output switch replayed connection');
+            ext.syncWired([]);
+            await wait(300);
+            assert(!ext.headset, 'Unplug did not dismiss wired connection');
+            ext.wired = previousWired;
             const buds = {event:'connect',id:1,name:'OnePlus Buds 4'};
             ext.headsetNotice(buds);
             const card = ext.headset;

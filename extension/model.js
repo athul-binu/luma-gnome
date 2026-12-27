@@ -1,4 +1,20 @@
 // Pure policy, shared by the Shell UI and the regression suite.
+export function wiredHeadset(sink, card, port, description, form) {
+    // BlueZ has its own battery-aware connection path. Ignore virtual sinks too.
+    if (!sink?.startsWith('alsa_output.')) return null;
+    const usb = sink.startsWith('alsa_output.usb-');
+    const jack = /headphone|headset/i.test(port);
+    if (!jack && (!usb || /speaker|hdmi|displayport|spdif|iec958|microphone|webcam/i.test(
+        [port, form, description, sink].join(' ')))) return null;
+    if (!jack && !/headphone|headset|earphone|in[-_ ]ear|\biems?\b|\bdac\b|usb[-_ ]audio|audio[-_ ]adapter/i.test(
+        [form, description].join(' '))) return null;
+    return {
+        id: 'wired:' + card,
+        name: usb && description ? description : 'Wired IEM',
+        connection: usb ? 'USB audio' : '3.5 mm jack',
+    };
+}
+
 export function appList(pins, windows, monitor) {
     const groups = new Map(pins.map(app => [app.get_id(), {app, windows: [], pinned: true}]));
     for (const {app, win} of windows) {

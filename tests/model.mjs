@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict';
-import {activation,appList,capacity,demand,memorySize,meterLayout,overlap,parseAppointment,quotaWindows,search} from '../extension/model.js';
+import {activation,appList,capacity,demand,memorySize,meterLayout,overlap,parseAppointment,quotaWindows,search,wiredHeadset} from '../extension/model.js';
+const onboard = 'alsa_output.pci-0000_00_1f.3.analog-stereo';
+const usb = 'alsa_output.usb-Fiio-00.analog-stereo';
+assert.deepEqual(wiredHeadset(onboard, 50, 'analog-output-headphones', 'Built-in Audio', 'internal'),
+    {id:'wired:50', name:'Wired IEM', connection:'3.5 mm jack'});
+assert.equal(wiredHeadset(onboard, 50, 'analog-output-speaker', 'Built-in Audio', 'internal'), null);
+assert.equal(wiredHeadset('bluez_output.1', 10, 'headset-output', 'OnePlus Buds', 'headset'), null);
+assert.equal(wiredHeadset(usb, 51, 'analog-output', 'USB Audio DAC', null).connection, 'USB audio');
+assert.equal(wiredHeadset(usb, 51, 'analog-output-headphones', 'FiiO KA11', null).name, 'FiiO KA11');
+assert.equal(wiredHeadset(usb, 51, 'analog-output', 'USB Audio Speakers', 'speaker'), null);
+assert.equal(wiredHeadset(usb, 51, 'hdmi-output-0', 'USB Audio', null), null);
 const app = id => ({get_id:()=>id});
 const pins = Array.from({length:10},(_,i)=>app('pin'+i));
 const win = monitor => ({get_monitor:()=>monitor});

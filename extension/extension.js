@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Gvc from 'gi://Gvc';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -151,17 +152,28 @@ export default class Luma extends Extension {
             listen(Main.messageTray, 'source-added', () => this.watchSources());
             listen(Main.messageTray, 'source-removed', () => this.watchSources());
             listen(Main.messageTray, 'queue-changed', () => this.status());
+            this.wired = null;
             const watchVolume = () => {
                 dispose(this.audio);
                 const sink = this.mixer.get_default_sink();
                 const outputs = soundOutputs(this.mixer);
                 this.headphones = outputs.find(o=>o.active && o.headphones) ?? outputs.find(o=>o.headphones);
+                // A jack change can rebuild multiple outputs in one burst.
+                this.wiredTimer = cancel(this.wiredTimer);
+                if (this.mixer.get_state() === Gvc.MixerControlState.READY) {
+                    this.wiredTimer = after(180, () => {
+                        this.wiredTimer = 0;
+                        this.syncWired(soundOutputs(this.mixer));
+                    });
+                } else {
+                    this.wired = null;
+                }
                 if (sink) connect(sink,'notify::port',watchVolume,this.audio);
                 if (sink) for (const signal of ['notify::volume','notify::is-muted'])
                     connect(sink, signal, () => this.status(), this.audio);
                 this.status();
             };
-            for (const event of ['active-output-update','active-input-update','default-sink-changed','output-added','output-removed'])
+            for (const event of ['state-changed','active-output-update','active-input-update','default-sink-changed','output-added','output-removed'])
                 listen(this.mixer, event, watchVolume);
             watchVolume();
             const system = Main.panel.statusArea.quickSettings?._system;
@@ -526,6 +538,18 @@ export default class Luma extends Extension {
         this.status();
     }
 
+    syncWired(outputs) {
+        const previous = this.wired;
+        this.wired = new Map();
+        for (const {wired} of outputs)
+            if (wired) this.wired.set(wired.id, wired);
+        if (!previous) return; // Initial inventory and mixer restarts are silent.
+        for (const id of previous.keys())
+            if (!this.wired.has(id)) this.headsetNotice({event:'disconnect', id});
+        for (const [id, device] of this.wired)
+            if (!previous.has(id)) this.headsetNotice({event:'connect', ...device});
+    }
+
     headsetNotice(device) {
         if (!this.settings.get_boolean('headset-alerts')) return;
         if (device.event !== 'connect') {
@@ -796,7 +820,7 @@ export default class Luma extends Extension {
         this.live = false;
         this.close(true);
         this.discardHome();
-        for (const name of ['queued','minute','mediaTimer','takeover','resizeTimer','trayTimer']) this[name] = cancel(this[name]);
+        for (const name of ['queued','minute','mediaTimer','takeover','resizeTimer','trayTimer','wiredTimer']) this[name] = cancel(this[name]);
         for (const timer of this.whatsappLaunches.values()) cancel(timer);
         this.whatsappLaunches.clear();
         for (const info of this.pending.values()) info.stop();
