@@ -15,26 +15,40 @@ export async function probe(ext) {
         await wait(1100);
         save('ready','yes');
         const small = ()=>ext.bars.find(b=>b.m.width/b.scale===1366);
-        function check() {
+        async function check() {
+            // A changed widget can report its new natural width before Shell
+            // allocates the matching x position. Only measure a settled layout.
+            const ready = () => !ext.resizeTimer && ext.bars.length===3 && ext.bars.every(bar=>
+                !bar.fitTimer && [bar.left,bar.clock,bar.right].every(actor=>actor.has_allocation()));
+            for (let n=0; n<60 && !ready(); n++) await wait(25);
             assert(ext.bars.length===3,'missing monitor');
+            assert(ready(),'bar layout did not settle');
             for (const bar of ext.bars) {
                 const names = bar.order.filter(k=>bar.widgets[k].visible);
                 console.log('LUMA widgets',bar.m.width/bar.scale,names.join(','));
                 assert(bar.shown && bar.left.x+bar.left.width<=bar.clock.x &&
                     bar.clock.x+bar.clock.width<=bar.right.x,'overlapping bar');
-                assert(bar.right.x+bar.right.width<=bar.m.width,'clipped controls');
+                assert(bar.right.x+bar.right.width<=bar.m.width,
+                    'clipped controls: x='+bar.right.x+' width='+bar.right.width+' monitor='+bar.m.width);
             }
         }
         if (GLib.getenv('LUMA_SCALE_TEST')) {
             await wait(1800);
             assert(ext.bars.some(b=>b.m.width/b.scale===1536),'missing 125% display');
         }
-        check();
+        await check();
         assert(small()?.stats.cpu.mapped,'no CPU on small display');
+        // Exercise a resize immediately, without a sleep masking the race.
+        const tray = small().tray;
+        const wasVisible = tray.visible;
+        tray.visible = !wasVisible;
+        await check();
+        tray.visible = wasVisible;
+        await check();
         const order = ['ai','ram','gpu','cpu','weather'];
         ext.settings.set_strv('widget-order',order);
         await wait(800);
-        check();
+        await check();
         const bar = small();
         assert(bar.ai.mapped && bar.stats.ram.mapped,'failed to promote AI and memory');
         assert(bar.ai.x<bar.stats.ram.x,'wrong priority order');
@@ -50,7 +64,7 @@ export async function probe(ext) {
         }
         ext.settings.reset('widget-order');
         await wait(650);
-        check();
+        await check();
         assert(small().stats.cpu.mapped,'priority reset failed');
         save('done','passed');
     } catch(error) {
