@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {begin,durationText,expire,pauseResume,remaining,stashList} from '../extension/productivity.js';
+
+const timer = begin(600000,500);
+assert.equal(durationText(remaining(timer,500)),'10:00');
+pauseResume(timer,1700);
+assert.equal(remaining(timer,1000000),598800);
+pauseResume(timer,1000000);
+assert.equal(remaining(timer,1000800),598000);
+assert.equal(durationText(1),'00:01');
+assert.equal(durationText(0),'00:00');
+assert.equal(durationText(99*60000),'99:00');
+const runs = {countdown:timer,focus:begin(50000,1000000)};
+assert.deepEqual(expire(runs,1050333,true),['break']);
+assert.equal(runs.focus.rest,true);
+assert.equal(remaining(runs.focus,1050333),299667);
+pauseResume(runs.focus,1100000);
+assert.deepEqual(expire(runs,1600000,true),['countdown']);
+assert.equal(runs.focus.paused,true);
+pauseResume(runs.focus,1700000);
+assert.deepEqual(expire(runs,1950000,true),['rested']);
+assert.deepEqual(expire(runs,1950010,true),[]);
+assert.deepEqual(runs,{});
+assert.deepEqual(expire({focus:begin(60,0)},3600000,true),['focus']);
+assert.deepEqual(expire({focus:begin(60,0)},61,false),['focus']);
+assert.deepEqual(stashList(['b','c'],['a','b','a']),['a','b','c']);
+console.log('Timer, focus, break deadlines and stash order passed');

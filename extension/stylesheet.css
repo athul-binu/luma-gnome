@@ -336,3 +336,56 @@
     color: white; background-color: rgba(13,23,39,.85); border-radius: 9px;
     margin-right: 7px; padding: 1px 6px;
 }
+
+/* Today activities */
+.lu-clock.lu-running { padding: 0; }
+.lu-session-strip { padding: 0 10px 0 14px; spacing: 7px; }
+.lu-session-control { padding: 5px; border-radius: 24px; background-color: rgba(255,255,255,.10); }
+.lu-session-time { min-width: 49px; text-align: center; font-size: 16px; font-weight: 800; }
+.lu-session-name { font-size: 14px; font-weight: 700; }
+.lu-session-title { font-size: 18px; font-weight: 700; text-align: center; }
+.lu-session-tile, .lu-session-settings, .lu-stash-tile, .lu-stash-row {
+    background-color: rgba(6,5,15,.46); padding: 11px 12px; border-radius: 15px; spacing: 7px;
+}
+.lu-session-heading { spacing: 6px; }
+.lu-session-open, .lu-session-value { text-align: left; border-radius: 9px; }
+.lu-session-big { font-size: 23px; font-weight: 800; text-align: left; }
+.lu-session-play { padding: 8px; border-radius: 20px; }
+.lu-countdown .lu-session-heading, .lu-countdown .lu-session-face StIcon { color: #ffb965; }
+.lu-focus .lu-session-heading, .lu-focus .lu-session-face StIcon { color: #c8acff; }
+.lu-session-face { padding: 6px 0; spacing: 18px; }
+.lu-session-step { border-radius: 22px; padding: 10px; background-color: rgba(255,255,255,.10); }
+.lu-session-digits { font-size: 37px; font-weight: 800; text-align: center; }
+.lu-presets { spacing: 6px; }
+.lu-session-preset { font-size: 13px; font-weight: 600; border-radius: 12px; background-color: rgba(10,6,15,.46); padding: 10px 5px; }
+.lu-session-primary { padding: 12px; font-weight: 700; border-radius: 14px; }
+.lu-session-settings { spacing: 0; padding: 3px 8px; }
+.lu-session-option { padding: 7px 4px; border-radius: 10px; }
+.lu-knob { width: 14px; height: 14px; border-radius: 8px; background-color: #ffffff; }
+.lu-session-option:checked .lu-knob { background-color: #2d1729; }
+.lu-switch { width: 28px; height: 14px; padding: 3px; border-radius: 14px; background-color: rgba(255,255,255,.14); }
+.lu-countdown .lu-session-primary, .lu-countdown .lu-session-play, .lu-countdown .lu-session-preset:checked,
+.lu-countdown .lu-session-option:checked .lu-switch { background-color: #ffb965; color: #261622; }
+.lu-focus .lu-session-primary, .lu-focus .lu-session-play, .lu-focus .lu-session-preset:checked,
+.lu-focus .lu-session-option:checked .lu-switch { background-color: #c8acff; color: #231528; }
+.lu-session-step:hover, .lu-session-control:hover, .lu-session-control:focus, .lu-session-open:hover,
+.lu-session-value:hover, .lu-session-preset:hover, .lu-session-option:hover,
+.lu-session-preset:focus, .lu-session-step:focus, .lu-session-option:focus, .lu-session-value:focus,
+.lu-session-open:focus, .lu-stash-tile:hover, .lu-stash-tile:focus { background-color: rgba(255,255,255,.17); }
+.lu-session-play:hover, .lu-session-play:focus, .lu-session-primary:hover, .lu-session-primary:focus { background-color: #fff; color: #251822; }
+.lu-stash-tile { padding: 12px; }
+.lu-stash-tile StIcon, .lu-stash-drop StIcon { color: #96dfff; }
+.lu-stash-preview { background-color: rgba(255,255,255,.085); border-radius: 9px; }
+.lu-file-sample { spacing: 4px; }
+.lu-stash-caption { text-align: center; font-size: 11px; }
+.lu-stash-drop { padding: 14px; spacing: 5px; }
+.lu-stash-add, .lu-stash-drop { border-radius: 16px; background-color: rgba(255,255,255,.045); }
+.lu-stash-drop { border: 1px dashed rgba(230,239,255,.4); }
+.lu-stash-add:hover, .lu-stash-add:focus, .lu-file-open:hover, .lu-file-open:focus { background-color: rgba(255,255,255,.12); }
+.lu-file-open { border-radius: 10px; padding: 4px; }
+.lu-stash-row { padding: 4px 7px; }
+.lu-home .lu-zone { padding: 8px 10px; spacing: 5px; }
+.lu-zone-value { font-size: 14px; font-weight: 700; }
+.lu-clocks-link { padding: 3px 8px; border-radius: 8px; color: #eddfed; }
+.lu-clocks-link:hover, .lu-clocks-link:focus { background-color: rgba(255,255,255,.13); }
+.lu-panel-body StScrollBar { width: 4px; }

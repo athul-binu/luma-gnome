@@ -1,3 +1,4 @@
+import './productivity.mjs';
 import assert from 'node:assert/strict';
 import {activation,appList,capacity,fitWidgets,demand,memorySize,meterLayout,overlap,parseAppointment,quotaWindows,search,wiredHeadset} from '../extension/model.js';
 const onboard = 'alsa_output.pci-0000_00_1f.3.analog-stereo';

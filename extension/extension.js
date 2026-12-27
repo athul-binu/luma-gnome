@@ -17,6 +17,8 @@ import {HeadsetCard} from './headset.js';
 import {NotificationPills} from './notifications.js';
 import {History} from './history.js';
 import {Pane} from './pane.js';
+import {Sessions} from './sessions.js';
+import {Stash} from './stash.js';
 import {activation, demand, meterLayout, quotaKeys} from './model.js';
 import {after, cancel, connect, dispose, Feed, launch} from './support.js';
 
@@ -51,6 +53,8 @@ export default class Luma extends Extension {
         this.mixer = Volume.getMixerControl();
         this.scale = St.ThemeContext.get_for_stage(global.stage);
         try {
+            this.sessions = new Sessions(this,previous?.sessions);
+            this.stash = new Stash(this);
             this.feed = new Feed(this.path, this.settings, (key, value) => {
                 if (key === 'headset') {
                     this.headsetNotice(value);
@@ -139,6 +143,7 @@ export default class Luma extends Extension {
             });
             listen(Main.sessionMode, 'updated', () => {
                 if (Main.sessionMode.isLocked) {
+                    this.stash.cancelDrag();
                     clearAlerts();
                     this.close(true);
                     this.discardWidgets();
@@ -461,6 +466,7 @@ export default class Luma extends Extension {
     }
 
     rebuild() {
+        this.stash.cancelDrag();
         this.close(true);
         this.discardWidgets();
         for (const request of this.requests.values()) cancel(request.expiry);
@@ -820,7 +826,7 @@ export default class Luma extends Extension {
         const closing = [...this.retired].find(old => old.anchor === anchor && old.kind === kind);
         let start = closing?.snapshot();
         if (this.pane?.fromClock && this.pane.anchor === anchor &&
-            ['home','calendar','weather','alerts'].includes(kind)) {
+            ['home','calendar','weather','alerts','countdown','focus','stash','drop'].includes(kind)) {
             start = {...this.pane.snapshot(),opacity:0,offset:0,clockOpacity:0};
         }
         this.close(true);
@@ -887,11 +893,13 @@ export default class Luma extends Extension {
     }
 
     snapshot() {
-        return {history: this.history?.snapshot()};
+        return {history:this.history?.snapshot(),sessions:this.sessions?.snapshot()};
     }
 
     disable(reloading = false) {
         this.live = false;
+        this.stash?.destroy();
+        this.sessions?.destroy(reloading);
         this.close(true);
         this.discardWidgets();
         for (const name of ['queued','minute','mediaTimer','takeover','resizeTimer','trayTimer','wiredTimer']) this[name] = cancel(this[name]);

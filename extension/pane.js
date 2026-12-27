@@ -13,9 +13,11 @@ import {artworkBackdrop,capacityBar,chartTones,chip,quotaIcon,coreActivity,coreG
 import {memorySize,quotaKeys,quotaWindows,search} from './model.js';
 import {reading, metricName} from './bar.js';
 import {ClockMotion} from './motion.js';
+import {sessionTiles,SessionView} from './sessions.js';
+import {stashTile,stashView,dropView} from './stash.js';
 import {Agenda,renderWeather} from './day.js';
 
-const titles = {more:'Control center', whatsapp:'WhatsApp', history:'Clipboard', apps:'On this display',
+const titles = {countdown:'Timer',focus:'Focus',stash:'File Stash',drop:'File Stash',more:'Control center', whatsapp:'WhatsApp', history:'Clipboard', apps:'On this display',
     calendar:'Calendar',weather:'Weather',alerts:'Notifications',tray:'System tray',flow:'Quick controls',
     workspaces:'Workspaces', usage:'AI limits', stats:'System activity', display:'Brightness',
     sound:'Sound', launcher:'Applications', switcher:'Switch windows', home:'Today', preview:'Windows'};
@@ -68,7 +70,7 @@ export class Pane {
         this.feed = owner.feed;
         this.actor = new St.Widget({style_class:'lu-panel',layout_manager:new Clutter.BinLayout(),
             reactive:true,track_hover:true,can_focus:true});
-        this.fromClock = anchor===bar.clock && ['home','calendar','weather','alerts'].includes(kind);
+        this.fromClock = anchor===bar.clock && ['home','calendar','weather','alerts','countdown','focus','stash','drop'].includes(kind);
         // Individual meters own a pill. Flow's network button lives inside
         // one, while toolbar shortcuts share their background with other buttons.
         const origin = anchor === bar.quick ? anchor.get_parent() : anchor;
@@ -136,14 +138,18 @@ export class Pane {
                 body.add_child(row(welcome, this.localTime, close));
             } else {
                 const heading = row(this.title,close);
+                if (['countdown','focus','stash'].includes(this.kind)) {
+                    this.title.style_class = 'lu-session-title';
+                }
                 if (this.fromClock) {
                     const back = button('Back to Today',icon('go-previous-symbolic',14),()=>this.jump('home'),'lu-side');
                     heading.insert_child_at_index(back,0);
                 }
-                body.add_child(heading);
+                if (this.kind!=='drop') body.add_child(heading);
+                else heading.destroy();
             }
         }
-        if (['home','calendar','weather','more','flow','usage'].includes(this.kind)) {
+        if (['home','calendar','weather','more','flow','usage','stash','countdown','focus'].includes(this.kind)) {
             this.scrollBody = new St.ScrollView({overlay_scrollbars:true});
             this.scrollBody.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
             this.scrollBody.child = this.content;
@@ -159,7 +165,8 @@ export class Pane {
         p.add_child(body);
         // Map the completed tree once, avoiding repeated style and
         // allocation work as the individual tiles are appended.
-        if (this.sidePill) p.hide();
+        this.buildHidden = this.sidePill || ['countdown','focus','stash','drop'].includes(this.kind);
+        if (this.buildHidden) p.hide();
         Main.layoutManager.addTopChrome(p, {affectsStruts:false});
         if (this.fromClock || this.sidePill) this.motion = new ClockMotion(this);
         p.connect('notify::height', () => this.place());
@@ -172,7 +179,7 @@ export class Pane {
 
     sizeScroll() {
         if (this.scrollBody) {
-            const reserved = this.fromClock ? 112 : (this.kind === 'flow' ? 65 : 120) + this.bar.h/this.scale;
+            const reserved = this.fromClock ? 162 : (this.kind === 'flow' ? 65 : 120) + this.bar.h/this.scale;
             this.scrollBody.style = 'max-height: '+Math.floor(this.bar.m.height/this.scale-reserved)+'px;';
             this.scrollBody.vadjustment.value = 0;
         }
@@ -277,7 +284,7 @@ export class Pane {
                 for (const row of rows) row.hide();
             }
         }
-        if (this.sidePill) p.show();
+        if (this.buildHidden) p.show();
         p.ensure_style();
         if (modal) {
             this.grab = Main.pushModal(p);
@@ -357,7 +364,7 @@ export class Pane {
     }
 
     leaveTrigger(node) {
-        if (!this.hover || node !== this.anchor) return;
+        if (this.kind==='drop' || !this.hover || node !== this.anchor) return;
         this.timer = cancel(this.timer);
         this.timer = after(180, () => {
             this.timer = 0;
@@ -489,12 +496,21 @@ export class Pane {
         return inner;
     }
 
+    countdown() { this.sessionView = new SessionView(this); }
+    focus() { this.sessionView = new SessionView(this); }
+    stash() { stashView(this); }
+    drop() { dropView(this); }
+
     home() {
         this.sky = box('',true);
         this.content.add_child(this.sky);
         this.mediaBox = box('lu-stack',true);
         this.content.add_child(this.mediaBox);
+        sessionTiles(this);
+        stashTile(this);
         const shortcuts = row();
+        this.musicShortcut=box('',false,{x_expand:true});
+        shortcuts.add_child(this.musicShortcut);
         for (const [name,symbol,kind] of [
             ['Calendar','x-office-calendar-symbolic','calendar'],
             ['Alerts','preferences-system-notifications-symbolic','alerts'],
@@ -505,36 +521,42 @@ export class Pane {
             shortcuts.add_child(control);
             if (kind === 'weather') this.forecastButton = control;
         }
-        this.content.add_child(shortcuts);
         this.latest = box('',true);
         this.content.add_child(this.latest);
         const week = box('lu-week-card',true);
         this.content.add_child(week);
         this.agenda = new Agenda(this,week,false);
+        this.content.add_child(shortcuts);
         this.cities = this.owner.settings.get_strv('cities').slice(0,6);
-        if (this.cities.length) this.section('WORLD CLOCKS');
+        const clocks = row(label(this.cities.length?'World clocks':'Open Clocks','lu-tab',{x_expand:true}),
+            icon('go-next-symbolic',14));
+        clocks.width=310*this.scale;
+        this.content.add_child(button('Open Clocks',clocks,()=>{
+            this.owner.close();
+            launch(['gnome-clocks']);
+        },'lu-clocks-link'));
         for (let i=0;i<this.cities.length;i+=2) {
             const pair = row();
             for (const city of this.cities.slice(i,i+2)) {
                 const cityName = city.split('/').pop().replaceAll('_',' ');
-                const card = box('lu-city',true,{x_expand:true});
+                const card = box('lu-city lu-zone',false,{x_expand:true});
                 card.width = 157*this.scale;
-                card.add_child(label(cityName,'lu-legend'));
-                this.nodes[city] = label('','lu-city-time');
+                const cityLabel=label(cityName,'lu-legend',{x_expand:true});
+                cityLabel.clutter_text.single_line_mode=true;
+                card.add_child(cityLabel);
+                this.nodes[city] = label('','lu-zone-value');
                 card.add_child(this.nodes[city]);
                 pair.add_child(card);
             }
             this.content.add_child(pair);
         }
-        this.action('Open Clocks','preferences-system-time-symbolic',()=>{
-            this.owner.close();
-            launch(['gnome-clocks']);
-        });
         this.refreshHome();
         this.refreshDay();
     }
 
     refreshDay() {
+        this.refreshSessions();
+        this.refreshStash();
         renderWeather(this,this.sky,false);
         this.refreshNotices();
     }
@@ -671,7 +693,7 @@ export class Pane {
         this.localTime.style_class = this.owner.clock24 ? 'lu-home-time' : 'lu-home-time lu-home-12h';
         const player = this.owner.player();
         this.sky.visible = !player && !!this.owner.settings.get_string('weather-city').trim();
-        this.forecastButton.visible = !this.sky.visible;
+        this.forecastButton.visible = !!player;
         if (player !== this.mediaPlayer || !this.mediaReady) {
             this.mediaReady=true;
             this.mediaPlayer=player;
@@ -712,7 +734,7 @@ export class Pane {
                 for (const b of [this.previous,this.toggle,this.next]) controls.add_child(b);
                 card.add_child(controls);
                 media.add_child(card);
-            } else this.action('Open music','audio-x-generic-symbolic',()=>{
+            } else if (!this.musicShortcut.first_child) this.action('Music','audio-x-generic-symbolic',()=>{
                 const app = Shell.AppSystem.get_default().lookup_app('spotify_spotify.desktop') ??
                     Shell.AppSystem.get_default().lookup_app('spotify.desktop');
                 if (app) this.owner.activate(app,this.bar.m.index);
@@ -721,8 +743,10 @@ export class Pane {
                     try { Gio.AppInfo.launch_default_for_uri('spotify:',global.create_app_launch_context(0,-1)); }
                     catch { Main.notify('Music','Open a media player to use playback controls.'); }
                 }
-            },go,media);
+            },null,this.musicShortcut).x_expand=true;
         }
+        this.mediaBox.visible=!!player;
+        this.musicShortcut.visible=!player;
         if (player) {
             const playing=player.status==='Playing';
             const spotify=player._busName?.startsWith('org.mpris.MediaPlayer2.spotify') || player.sourceName==='Spotify';

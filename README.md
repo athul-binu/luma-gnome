@@ -18,6 +18,14 @@ Hover to check your next meeting, browse the forecast or control your music. Cli
 
 *Recorded in a GNOME test session with sample events, messages and weather.*
 
+## Timer, Focus and File Stash
+
+Open Today from the center clock. Click a duration to choose 1–99 minutes or use the play button to start immediately. The pill shows time remaining around its rim. Pause from the pill, click the time for controls, or use the arrow to return to Today. Timer and Focus can run together. Click the other activity’s icon to switch between them.
+
+- **Timer** starts at 10 minutes. The optional finish sound respects Do Not Disturb.
+- **Focus** starts at 25 minutes. You can silence notification banners during focus and start a five-minute break automatically. Pausing or ending Focus restores the banner setting Luma changed. Manual changes take priority.
+- **File Stash** keeps up to 24 local file or folder references in your user settings. Drag an item from Files to the screen edge where the bar sits, even when it is hidden. Move to the center and release when you see **Release to stash**. Press Escape to cancel. You can also select **File Stash → Add files** or **Add folder**. Click an item to open it. Use **Drag out** to open a native GTK shelf and drag individual entries or the whole set to another app. Removing a reference leaves the original untouched. If a file moves, remove the old entry and add it again.
+
 ## Notification previews
 
 The clock expands into an incoming alert on the focused display, then folds back into the time or playing track. Click the message to open it, use an available action, or click the × to hide the preview. Hover to keep it open. Ordinary messages remain in notification history. WhatsApp Personal and Business show the account name without revealing the sender or message.

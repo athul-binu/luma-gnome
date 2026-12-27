@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {batteryReading,chip,quotaIcon,cover,glass,plot,usageRings,whatsappIcon} from './design.js';
 import {appList, capacity, fitWidgets, memorySize, overlap, quotaKeys, quotaWindows} from './model.js';
 import {after, animate, box, button, cancel, center, icon, label, row} from './support.js';
+import {SessionClock} from './sessions.js';
 import {weatherSymbol} from './day.js';
 
 export const metricName = {cpu:'CPU', ram:'RAM', gpu:'GPU', codex:'Codex', claude:'Claude'};
@@ -28,6 +29,7 @@ export function reading(feed, key) {
 export class Bar {
     constructor(owner, monitor) {
         this.owner = owner;
+        this.skipTodayUntil = 0;
         this.m = monitor;
         this.scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const {width, x, y} = monitor;
@@ -111,8 +113,9 @@ export class Bar {
         }
         this.levels.hide();
         this.levels.connect('notify::mapped', () => this.updatePlaybackIndicator());
-        this.clock = button('Clock, media and calendar', row(this.musicIcon,this.date,this.levels,this.timeLabel),
-            b => owner.open(this,'home',b), 'lu-clock');
+        this.sessionClock = new SessionClock(this,row(this.musicIcon,this.date,this.levels,this.timeLabel));
+        this.clock = button('Clock, media and calendar', this.sessionClock.host,
+            b => owner.open(this,owner.sessions.current ?? 'home',b), 'lu-clock');
         this.clock.y = this.y-rootY;
         if (this.ratio < .98) this.clock.add_style_class_name('narrow');
         this.clock.height = this.h;
@@ -305,11 +308,15 @@ export class Bar {
     hover(node, kind, group = null) {
         node.connect('notify::hover', () => {
             if (node.hover) {
+                if (kind==='home' && (this.owner.sessions.current || this.owner.stash.drag ||
+                    GLib.get_monotonic_time()<this.skipTodayUntil)) return;
                 const setting = kind === 'home' ? 'hover-today' : 'hover-previews';
                 if (!this.owner.settings.get_boolean(setting)) return;
                 this.hoverTimer = cancel(this.hoverTimer);
                 this.hoverTimer = after(kind === 'home' ? 170 : 320, () => {
                     this.hoverTimer = 0;
+                    if (kind==='home' && (this.owner.sessions.current || this.owner.stash.drag ||
+                        GLib.get_monotonic_time()<this.skipTodayUntil)) return;
                     if (node.hover && this.owner.settings.get_boolean(setting) &&
                         !this.owner.notices.active && !this.owner.headset &&
                         !Main.overview.visible && !this.owner.pane && !this.owner.nativeMenu)
@@ -423,13 +430,19 @@ export class Bar {
     updateTime() {
         const now = GLib.DateTime.new_now_local();
         const track = this.owner.player();
-        const active = this.owner.settings.get_boolean('show-music') &&
+        const session = this.owner.sessions.current;
+        const active = !session && this.owner.settings.get_boolean('show-music') &&
             track && track.status === 'Playing' && track.trackTitle && !this.compact;
         const title = active ? track.trackTitle : now.format(this.owner.clock24 ? '%a  %e %b' : '%a %-d %b');
-        const width = active ? 270 : this.compact ? 94 : 165;
+        const width = session ? (Object.keys(this.owner.sessions.runs).length>1 ? 277 : 242) :
+            active ? 270 : this.compact ? 94 : 165;
         const newWidth = Math.round(width * this.ratio) * this.scale;
         const masked = !!this.clockMotion;
         if (masked && newWidth !== this.clockWidth && !this.clockMotion.retarget(newWidth)) return;
+        this.sessionClock.sync(session);
+        if (session) this.clock.add_style_class_name('lu-running');
+        else this.clock.remove_style_class_name('lu-running');
+        this.clock.accessible_name = session ? this.owner.sessions.name(session)+' controls' : 'Clock, media and calendar';
         const trackChanged=this.date.text!==title;
         if (trackChanged) {
             this.date.text = title;
@@ -643,6 +656,7 @@ export class Bar {
         if (yes) {
             this.edgeTimer = cancel(this.edgeTimer);
             this.root.show();
+            this.sessionClock.update();
             this.refresh();
         } else {
             this.hold = false;

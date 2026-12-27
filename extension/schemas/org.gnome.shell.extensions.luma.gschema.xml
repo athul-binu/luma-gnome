@@ -3,6 +3,12 @@
   <key name="luma-tenth" type="as"><default>['&lt;Super&gt;0']</default></key>
   <key name="luma-history" type="as"><default>['&lt;Control&gt;F9']</default></key>
   <key name="luma-launcher" type="as"><default>['&lt;Super&gt;slash']</default></key>
+  <key name="timer-minutes" type="i"><range min="1" max="99"/><default>10</default></key>
+  <key name="focus-minutes" type="i"><range min="1" max="99"/><default>25</default></key>
+  <key name="focus-quiet" type="b"><default>true</default></key>
+  <key name="focus-break" type="b"><default>true</default></key>
+  <key name="timer-sound" type="b"><default>true</default></key>
+  <key name="file-stash" type="as"><default>[]</default></key>
   <key name="cities" type="as"><default>['Asia/Kolkata','Europe/London','America/New_York','Asia/Tokyo']</default></key>
   <key name="clipboard-enabled" type="b"><default>true</default></key>
   <key name="pill-height" type="i"><range min="32" max="48"/><default>35</default></key>
