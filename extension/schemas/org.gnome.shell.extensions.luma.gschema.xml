@@ -1,0 +1,33 @@
+<schemalist>
+ <schema id="org.gnome.shell.extensions.luma" path="/org/gnome/shell/extensions/luma/">
+  <key name="luma-tenth" type="as"><default>['&lt;Super&gt;0']</default></key>
+  <key name="luma-history" type="as"><default>['&lt;Control&gt;F9']</default></key>
+  <key name="luma-launcher" type="as"><default>['&lt;Super&gt;slash']</default></key>
+  <key name="cities" type="as"><default>['Asia/Kolkata','Europe/London','America/New_York','Asia/Tokyo']</default></key>
+  <key name="clipboard-enabled" type="b"><default>true</default></key>
+  <key name="pill-height" type="i"><range min="32" max="48"/><default>38</default></key>
+  <key name="pill-width" type="i"><range min="90" max="110"/><default>94</default></key>
+  <key name="bottom-bar" type="b"><default>false</default></key>
+  <key name="auto-hide" type="b"><default>true</default></key>
+  <key name="reveal-delay" type="i"><range min="0" max="1000"/><default>85</default></key>
+  <key name="hide-delay" type="i"><range min="100" max="3000"/><default>450</default></key>
+  <key name="hover-today" type="b"><default>true</default></key>
+  <key name="hover-previews" type="b"><default>true</default></key>
+  <key name="focus-blur" type="b"><default>true</default></key>
+  <key name="show-weather" type="b"><default>true</default></key>
+  <key name="show-cpu" type="b"><default>true</default></key>
+  <key name="show-gpu" type="b"><default>true</default></key>
+  <key name="show-ram" type="b"><default>true</default></key>
+  <key name="show-codex" type="b"><default>true</default></key>
+  <key name="show-music" type="b"><default>true</default></key>
+  <key name="show-device-name" type="b"><default>true</default></key>
+  <key name="show-tray" type="b"><default>true</default></key>
+  <key name="headset-alerts" type="b"><default>true</default></key>
+  <key name="alert-duration" type="i"><range min="1500" max="15000"/><default>4600</default></key>
+  <key name="weather-city" type="s"><default>'Thiruvananthapuram'</default></key>
+  <key name="notification-previews" type="b"><default>true</default></key>
+  <key name="manage-session" type="b"><default>false</default></key>
+  <key name="codex-home" type="s"><default>''</default></key>
+  <key name="whatsapp-business-profile" type="s"><default>'Profile 1'</default></key>
+ </schema>
+</schemalist>

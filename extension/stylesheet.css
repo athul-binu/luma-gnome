@@ -1,0 +1,183 @@
+/* Wallpaper-tinted surfaces. Palette and artwork colors are set by design.js. */
+.lu-bar, .lu-panel {
+    font-family: "Bear Sans UI"; color: #f8f9ff; font-size: 14px; font-weight: 500;
+}
+.lu-rail { spacing: 6px; }
+.lu-island, .lu-clock, .lu-stat {
+    background-color: rgba(13,14,20,.96); border-radius: 23px;
+    border: none; padding: 3px 6px;
+    box-shadow: none;
+}
+.lu-clock { padding: 1px 9px; font-size: 15px; font-weight: 700; }
+.lu-clock.twelve-hour { padding: 1px 6px; font-size: 14px; }
+.lu-clock.twelve-hour .lu-caption { font-size: 12px; }
+.lu-clock.twelve-hour .lu-row { spacing: 6px; }
+.lu-clock.music { padding: 1px 11px 1px 5px; }
+.lu-clock:focus, .lu-stat:focus { box-shadow: inset 0 0 0 2px rgba(172,207,255,.88); }
+.lu-art { border-radius: 7px; background-color: rgba(227,237,255,.10); color: #bde5fd; }
+.lu-cover-large { border-radius: 13px; }
+.lu-track { color: #f8f9ff; font-size: 14px; font-weight: 600; }
+.lu-clock .lu-caption { color: #c1c4d1; font-size: 13px; font-weight: 500; }
+.lu-app, .lu-mini { border-radius: 16px; padding: 0 5px; transition-duration: 100ms; }
+.lu-mini .lu-row { spacing: 6px; }
+.lu-app:focus, .lu-app:hover, .lu-mini:hover, .lu-mini:focus { background-color: rgba(212,227,255,.15); }
+.lu-app:active, .lu-mini:active, .lu-btn:active { background-color: rgba(215,230,255,.23); }
+.lu-app.current { background-color: rgba(205,218,255,.14); }
+.lu-dot { height: 3px; width: 5px; border-radius: 2px; background-color: #a7b3c6; }
+.lu-dot.current { background-color: #a9d6ff; width: 13px; }
+.lu-stat { font-size: 13px; font-weight: 700; padding: 0 9px; }
+.lu-stat.lu-reading { padding: 0; }
+.lu-stat .lu-row { spacing: 4px; }
+.lu-read { min-width: 35px; text-align: center; }
+.lu-value { font-weight: 700; color: #ecf0ff; }
+.lu-row { spacing: 9px; }
+.lu-stack { spacing: 8px; }
+.lu-panel-body { padding: 17px; spacing: 12px; }
+.lu-home-welcome { spacing: 3px; }
+.lu-greeting, .lu-home-time {
+    font-family: "Bear Sans UI Heading"; font-weight: 700; font-size: 18px; color: #ffffff;
+}
+.lu-home-date { font-size: 13px; color: #bdc7d9; }
+.lu-home-time { font-size: 21px; }
+.lu-home-time.lu-home-12h { font-size: 17px; }
+.lu-home .lu-side { padding: 6px; }
+.lu-home .lu-kicker { color: #cad6e9; }
+.lu-idle .lu-city, .lu-idle .lu-btn { background-color: rgba(3,4,14,.43); }
+.lu-home .lu-city { padding: 10px 12px; }
+.lu-home .lu-legend { color: #d1cfdb; }
+.lu-home .lu-btn:hover, .lu-home .lu-btn:focus { background-color: rgba(193,213,249,.16); }
+.lu-title { font-family: "Bear Sans UI Heading"; font-size: 22px; font-weight: 700; color: #fff; }
+.lu-caption { color: #b3b6c0; font-size: 13px; }
+.lu-kicker { color: #aeb3c2; font-size: 11px; font-weight: 700; margin-top: 5px; }
+.lu-btn, .lu-choice, .lu-side, .lu-preview, .lu-pad, .lu-city {
+    padding: 10px 12px; border-radius: 13px; color: #f7f8ff;
+    background-color: rgba(215,225,255,.075); transition-duration: 105ms;
+}
+.lu-choice { background-color: transparent; }
+.lu-side { padding: 7px 9px; }
+.lu-btn:hover, .lu-btn:focus, .lu-side:hover, .lu-side:focus, .lu-choice:hover,
+.lu-choice:focus, .lu-preview:focus, .lu-preview:hover { background-color: rgba(216,225,255,.17); }
+.lu-choice.selected, .lu-btn.selected, .lu-side.selected, .lu-preview.selected {
+    background-color: rgba(146,185,255,.28);
+}
+.lu-preview { padding: 9px; }
+.lu-switch-selection {
+    border-radius: 15px;
+    background-color: rgba(232,240,251,.045);
+    box-shadow: inset 0 0 0 2px rgba(239,244,250,.94);
+}
+.lu-switch-content { spacing: 6px; }
+.lu-switch-stack { spacing: 5px; }
+.lu-switch-card { border-radius: 15px; background-color: transparent; }
+.lu-switch-card:hover, .lu-switch-card:focus { background-color: rgba(232,240,251,.075); }
+.lu-switch-thumbnail { background-color: rgba(2,4,7,.35); border-radius: 10px; }
+.lu-switch-caption { padding: 0 4px 2px; spacing: 6px; }
+.lu-switch-meta { spacing: 0; }
+.lu-switch-title { color: #f6f8fb; font-size: 11px; font-weight: 600; }
+.lu-switch-app { color: #b5b9c3; font-size: 10px; }
+.lu-switch-query { color: #d8dde6; font-size: 13px; }
+.lu-switch-key, .lu-switch-close {
+    margin: 9px;
+    padding: 3px 5px;
+    border-radius: 9px;
+    background-color: rgba(7,11,17,.84);
+    color: #e6eef7;
+    font-size: 11px;
+    font-weight: 700;
+}
+.lu-switch-close:hover, .lu-switch-close:focus { background-color: #354656; }
+.lu-entry { padding: 10px 14px; border-radius: 14px; color: #ffffff; font-size: 17px;
+    background-color: rgba(220,230,255,.08); border: none; caret-color:#a7c7ff; }
+.lu-entry:focus { background-color: rgba(234,238,255,.145); }
+.lu-meter { background-color: rgba(231,236,255,.16); height: 5px; border-radius: 8px; }
+.lu-meter-fill { background-color: #a4e5d2; height: 5px; border-radius: 8px; }
+.lu-badge { background-color: #f3bb86; color: #171823; border-radius: 10px; padding: 1px 5px; font-size: 11px; }
+.lu-player { padding: 13px; spacing: 11px; border-radius: 18px; background-color: rgba(8,10,15,.32); }
+.lu-song { font-size: 17px; font-weight: 700; }
+.lu-artist { font-size: 13px; color: #d4d5df; }
+.lu-player .lu-kicker { color: #d6e1eb; margin-top: 0; }
+.lu-play { background-color: #f7f9ff; color: #101119; padding: 10px 18px; border-radius: 22px; }
+.lu-play:hover, .lu-play:focus { background-color: #cfe3ff; }
+.lu-duration { font-size: 11px; color: #d3d7e3; }
+.lu-city { padding: 9px 11px; }
+.lu-city-time { color: #fcfcff; font-size: 17px; font-weight: 600; }
+.lu-tab { font-weight: 600; font-size: 13px; }
+.lu-legend { font-size: 12px; color: #bdc2d0; }
+.lu-stat-body { spacing: 4px; }
+.lu-metric-tab {
+    padding: 8px; border-radius: 12px; color: #c2c7d3;
+    background-color: rgba(218,227,255,.055); transition-duration: 105ms;
+}
+.lu-metric-tab .lu-row { spacing: 4px; }
+.lu-metric-tab:hover { background-color: rgba(218,227,255,.12); }
+.lu-metric-tab:focus { box-shadow: inset 0 0 0 2px rgba(192,213,255,.8); }
+.lu-metric-tab:checked { color: #fafbff; background-color: rgba(225,228,235,.17); }
+.lu-metric-tab-label { font-size: 12px; font-weight: 600; }
+.lu-metric-tab-value { font-size: 13px; font-weight: 700; }
+.lu-metric-card {
+    padding: 12px; spacing: 8px; border-radius: 15px;
+    background-color: rgba(218,227,255,.07);
+}
+.lu-quota-mark { width: 7px; height: 7px; border-radius: 4px; }
+.lu-headset { padding: 14px 18px; spacing: 17px; }
+.lu-headset-info { spacing: 4px; }
+.lu-headset-status { color: #96e1cf; font-size: 12px; font-weight: 600; }
+.lu-headset-name { font-family: "Bear Sans UI Heading"; font-size: 18px; font-weight: 700; }
+.lu-headset-levels { spacing: 13px; }
+.lu-headset-cell { spacing: 5px; font-size: 13px; font-weight: 700; }
+.lu-headset-cell .lu-caption { font-size: 12px; }
+.lu-metric-heading { font-size: 13px; font-weight: 700; }
+.lu-metric-device { font-size: 16px; font-weight: 700; }
+.lu-metric-reading {
+    font-family: "Bear Sans UI Heading"; font-size: 29px; font-weight: 700;
+    color: #f9faff;
+}
+.lu-metric-available { font-size: 20px; font-weight: 700; color: #e4e7ed; }
+.lu-metric-dial { font-size: 17px; font-weight: 700; }
+.lu-process-card { min-height: 120px; spacing: 6px; }
+.lu-process { font-size: 13px; font-weight: 500; color: #f6f7fc; }
+.lu-process-card .lu-value { font-size: 13px; }
+.lu-level { background-color: rgba(255,255,255,.85); border-radius: 2px; }
+.lu-levels { spacing: 2px; }
+.lu-pick { padding: 8px; border-radius: 13px; background-color: rgba(255,255,255,.055); }
+.lu-pick:hover, .lu-pick:focus { background-color: rgba(255,255,255,.16); }
+.lu-pick.selected { background-color: rgba(187,206,255,.21); }
+
+.lu-sky {
+    padding: 12px 13px; border-radius: 16px;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(103,142,197,.32);
+    background-gradient-end: rgba(64,92,153,.16);
+    color: #f7fbff;
+}
+.lu-sky:hover, .lu-sky:focus { box-shadow: inset 0 0 0 1px rgba(184,226,255,.65); }
+.lu-sky-info { spacing: 4px; }
+.lu-weather-now { font-size: 23px; font-weight: 700; }
+.lu-sky .lu-row { spacing: 6px; }
+.lu-home .lu-btn { padding: 10px 8px; }
+.lu-weather-city, .lu-hour-time { font-size: 11px; color: #c5dafa; }
+.lu-hours { spacing: 6px; }
+.lu-hour { spacing: 4px; }
+.lu-hour-temp { font-size: 12px; font-weight: 700; }
+.lu-week-card { background-color: rgba(6,5,15,.40); border-radius: 15px; padding: 10px; spacing: 6px; }
+.lu-day-title { font-size: 15px; font-weight: 700; color: #fff; }
+.lu-day-grid { spacing: 3px; }
+.lu-week { spacing: 2px; }
+.lu-weekday, .lu-day { width: 34px; text-align: center; }
+.lu-weekday { font-size: 11px; color: #b8c2df; }
+.lu-day { border-radius: 11px; padding: 4px 0 0; color: #f3f5ff; }
+.lu-day.other { color: #8e90a0; }
+.lu-day.today { color: #91d6ff; background-color: rgba(108,190,241,.14); }
+.lu-day.selected { background-color: #9bdcff; color: #0d1e34; }
+.lu-day-number { font-size: 13px; font-weight: 700; }
+.lu-event-dots { font-size: 9px; height: 11px; color: #79d6ff; }
+.lu-day.selected .lu-event-dots { color: #15456a; }
+.lu-day-arrow { padding: 6px 9px; border-radius: 10px; }
+.lu-day:hover, .lu-day:focus, .lu-day-arrow:hover, .lu-day-arrow:focus {
+    box-shadow: inset 0 0 0 1px rgba(207,230,255,.75);
+}
+.lu-week-open:hover .lu-day-title { color: #a8dfff; }
+.lu-event-row { padding: 7px 10px; border-radius: 10px; background-color: rgba(247,248,255,.08); }
+.lu-event-row .lu-value { font-size: 13px; }
+.lu-add { border-radius: 10px; background-color: rgba(232,241,255,.10); color: white; padding: 8px 10px; }
+.lu-add:focus { box-shadow: inset 0 0 0 1px #9bdcff; }

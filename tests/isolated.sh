@@ -1,0 +1,117 @@
+#!/bin/bash
+# Launch a separate session bus, dconf, application data and three software-rendered outputs.
+set -eu
+unset LD_LIBRARY_PATH GNOME_SHELL_SESSION_MODE WAYLAND_DISPLAY DISPLAY SESSION_MANAGER XAUTHORITY GTK_MODULES
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+if [[ "${1:-}" != inner ]]; then
+    export LUMA_FONTS="$HOME/.local/share/fonts"
+    RUN=$(mktemp -d /tmp/luma-session.XXXXXXXX)
+    echo "$RUN"
+    export RUN ROOT
+    export HOME="$RUN/home" XDG_DATA_HOME="$RUN/data" XDG_CACHE_HOME="$RUN/cache" XDG_CONFIG_HOME="$RUN/config" XDG_RUNTIME_DIR="$RUN/runtime" XDG_STATE_HOME="$RUN/state"
+    export XDG_DATA_DIRS=/usr/share:/usr/local/share XDG_CONFIG_DIRS="$RUN/etc" XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=wayland
+    export LIBGL_ALWAYS_SOFTWARE=1 GSETTINGS_BACKEND=dconf
+    export PATH=/usr/bin:/bin
+    unset CODEX_HOME DBUS_SESSION_BUS_ADDRESS XDG_SESSION_ID XDG_SESSION_DESKTOP
+    mkdir -p "$HOME/Desktop" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CONFIG_DIRS"
+    chmod 700 "$XDG_RUNTIME_DIR"
+    exec dbus-run-session -- bash "$ROOT/tests/isolated.sh" inner 2>"$RUN/bus.log"
+fi
+if [[ "$HOME" == /tmp/luma-session.*/home && "$HOME" = "$RUN/home" && -n "$DBUS_SESSION_BUS_ADDRESS" ]]; then
+    if [[ -e "$LUMA_FONTS/BearSansUI-Regular.otf" ]]; then
+        mkdir -p "$XDG_DATA_HOME/fonts"
+        for font in "$LUMA_FONTS"/BearSansUI*.otf; do ln -s "$font" "$XDG_DATA_HOME/fonts/"; done
+    fi
+    gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com']"
+    /usr/bin/python3 -B "$ROOT/tools/install.py" 
+    if [[ -n "${LUMA_STRESS:-}" ]]; then
+        mkdir -p "$HOME/.local/bin"
+        install -m 0700 "$ROOT/tests/fixture-codex.py" "$HOME/.local/bin/codex"
+    fi
+    mkdir -p "$XDG_DATA_HOME/applications" 
+    cp "$ROOT/tests/fixture.py" "$ROOT/tests/fixture-player.py" "$RUN/"
+    # Use local fixtures to avoid depending on release-specific Ubuntu wallpapers.
+    cp "$ROOT/extension/assets/codex.png" "$RUN/cover.png"
+    /usr/bin/python3 -B - "$RUN" <<'PY'
+import sys
+from pathlib import Path
+from PIL import Image
+
+directory = Path(sys.argv[1])
+Image.new('RGB', (1920, 1080), (33, 124, 95)).save(directory / 'dark.png')
+Image.new('RGB', (1920, 1080), (212, 196, 168)).save(directory / 'light.png')
+PY
+    printf '[Desktop Entry]\nType=Application\nName=Luma Fixture\nExec=/usr/bin/python3 %s/fixture.py\nStartupWMClass=org.luma.Fixture\nSingleMainWindow=false\n' "$RUN" >"$XDG_DATA_HOME/applications/org.luma.Fixture.desktop"
+    export WAYLAND_DISPLAY=luma-test GDK_BACKEND=wayland
+    DEST="$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
+    mkdir -p "$DEST"
+
+    glib-compile-schemas --strict "$DEST/schemas"
+    if [[ -e "$ROOT/tests/probe.js" ]]; then
+        # Route the test helper's BlueZ listener to the private bus.
+        sed -i 's/Headsets(dbus.SystemBus()/Headsets(dbus.SessionBus()/' "$DEST/readings.py"
+        cp "$ROOT/tests/probe.js" "$DEST"
+        sed -i '1i import {probe} from "./probe.js";' "$DEST/extension.js"
+        sed -i '/this.hidePanel();/a\            probe(this);' "$DEST/extension.js"
+    fi
+else exit 2; fi
+favorites="['org.gnome.Nautilus.desktop','org.gnome.Terminal.desktop','org.gnome.TextEditor.desktop','org.gnome.Calculator.desktop','org.gnome.Settings.desktop','org.gnome.clocks.desktop','org.gnome.Logs.desktop','org.gnome.DiskUtility.desktop'"
+for fixture in 9 10; do
+    printf '[Desktop Entry]\nType=Application\nName=Luma Test App %s\nExec=/usr/bin/true\nIcon=application-x-executable\n' "$fixture" >"$XDG_DATA_HOME/applications/org.luma.Pin$fixture.desktop"
+    favorites+=", 'org.luma.Pin$fixture.desktop'"
+done
+gsettings set org.gnome.shell favorite-apps "$favorites]"
+gsettings set org.gnome.shell welcome-dialog-last-shown-version "'99.0'"
+gsettings set org.gnome.desktop.wm.keybindings switch-applications "['<Super>Tab']"
+gsettings set org.gnome.desktop.wm.keybindings switch-windows "['<Alt>Tab']"
+gsettings set org.gnome.desktop.interface enable-animations true
+gsettings set org.gnome.desktop.interface enable-hot-corners false
+gsettings set org.gnome.desktop.interface color-scheme "'default'"
+gsettings set org.gnome.desktop.background picture-uri "'file://$RUN/dark.png'"
+gsettings set org.gnome.desktop.session idle-delay 0
+session_args=()
+if gnome-shell --help | grep -q -- '--sm-disable'; then session_args+=(--sm-disable); fi
+if [[ -n "${LUMA_SHELL_MODE:-}" ]]; then session_args+=(--mode="$LUMA_SHELL_MODE"); fi
+gnome-shell --headless --wayland --no-x11 "${session_args[@]}" --force-animations --wayland-display=luma-test \
+   --virtual-monitor 1920x1080@144 --virtual-monitor 1920x1080@144 --virtual-monitor 1366x768@60 >"$RUN/shell.log" 2>&1 &
+shell=$!
+trap 'kill "$shell" 2>/dev/null || true' EXIT
+for n in $(seq 1 390); do
+    sleep .4
+    kill -0 "$shell" 2>/dev/null || break
+    if [[ -f "$RUN/done" ]]; then break; fi
+    if [[ "$n" = 12 ]]; then
+        gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Extensions.GetExtensionInfo luma@athul.local > "$RUN/extension-info" 2>&1 || true
+        if grep -q 'Extension luma@.*: .*Error' "$RUN/shell.log"; then break;fi
+    fi
+done
+cat "$RUN/extension-info" 2>/dev/null || true
+grep -Ei 'luma|JS ERROR|js warning|critical|typeerror|syntaxerror|referenceerror|error loading' "$RUN/shell.log" | head -50 || true
+grep -qs passed "$RUN/done"
+/usr/bin/python3 -B - "$RUN" <<'PY'
+import json
+import sys
+from pathlib import Path
+from PIL import Image, ImageChops
+
+directory = Path(sys.argv[1])
+with Image.open(directory / 'media.png') as opened_image, Image.open(directory / 'media-closed.png') as closed_image:
+    opened = opened_image.convert('RGB')
+    closed = closed_image.convert('RGB')
+x, y, width, height = map(round, json.loads((directory / 'media-bounds.json').read_text()))
+right = x + width
+bottom = y + height
+world_clocks = (x + 22, y + round(height * .65), right - 22, y + round(height * .85))
+with Image.open(directory / 'media-flow.png') as next_frame:
+    if not ImageChops.difference(opened.crop(world_clocks), next_frame.convert('RGB').crop(world_clocks)).getbbox():
+        raise SystemExit('Artwork gradient did not move behind the world clocks')
+strips = [
+    (x - 36, y + 26, x - 1, bottom),
+    (right + 1, y + 26, right + 36, bottom),
+    (x - 36, bottom + 1, right + 36, min(bottom + 36, opened.height)),
+]
+for strip in strips:
+    if ImageChops.difference(opened.crop(strip), closed.crop(strip)).getbbox():
+        raise SystemExit(f'Opening the media panel changes wallpaper pixels outside the panel at {strip}')
+print('No shadow pixels outside the media panel')
+PY

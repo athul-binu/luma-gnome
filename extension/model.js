@@ -1,0 +1,91 @@
+// Pure policy, shared by the Shell UI and the regression suite.
+export function appList(pins, windows, monitor) {
+    const groups = new Map(pins.map(app => [app.get_id(), {app, windows: [], pinned: true}]));
+    for (const {app, win} of windows) {
+        if (!app || win.get_monitor() !== monitor) continue;
+        const id = app.get_id();
+        if (!groups.has(id)) groups.set(id, {app, windows: [], pinned: false});
+        groups.get(id).windows.push(win);
+    }
+    const list = Array.from(groups.values());
+    // The tab list is ordered by recency. Keep unpinned icons steady across focus changes.
+    const oldest = g => Math.min(...g.windows.map(w => w.get_stable_sequence?.() ?? 0));
+    return [...list.filter(g => g.pinned), ...list.filter(g => !g.pinned).sort((a,b)=>oldest(a)-oldest(b))];
+}
+
+export function activation(local, remote, canOpen) {
+    if (local.length) return {kind: 'focus', window: local[0]};
+    if (remote.length && !canOpen) return {kind: 'focus', window: remote[0]};
+    return {kind: 'new'};
+}
+
+export function overlap(monitor, frame, strip, bottom = false) {
+    const start = bottom ? monitor.y + monitor.height - strip : monitor.y;
+    return frame.x < monitor.x + monitor.width && frame.x + frame.width > monitor.x &&
+        frame.y < start + strip && frame.y + frame.height > start;
+}
+
+export function capacity(width, scale = 1, ratio = 1) {
+    const side = (width / scale / 2 - 155) / Math.max(1,ratio);
+    // Reserve room for the largest media capsule, launcher and workspace indicator.
+    const slots = Math.max(1, Math.floor((side - 126) / 36));
+    const metrics = side >= 695 ? ['cpu', 'gpu', 'ram', 'codex'] :
+        side >= 545 ? ['cpu', 'ram'] : side >= 438 ? ['cpu'] : [];
+    return {slots, metrics, compact: side < 438};
+}
+
+export function demand(bars, panel, metric) {
+    const values = new Set();
+    for (const bar of bars) {
+        if (!bar.shown) continue;
+        for (const key of bar.metrics) {
+            if (bar.stats?.[key]?.visible !== false) values.add(key);
+        }
+    }
+    if (panel === 'more') for (const key of ['cpu', 'gpu', 'ram', 'codex', 'disk', 'ip']) values.add(key);
+    if (panel === 'stats') {
+        for (const key of ['cpu', 'gpu', 'ram']) values.add(key);
+        if (metric === 'cpu') {
+            values.add('cores');
+            values.add('top-cpu');
+        } else if (metric === 'ram') values.add('top-ram');
+    }
+    if (panel === 'codex') values.add('codex');
+    if (panel === 'display') values.add('displays');
+    return [...values].sort();
+}
+
+export function search(items, query, describe) {
+    const words = query.toLowerCase().trim().split(/\s+/);
+    return items.filter(item => {
+        const text = describe(item).toLowerCase();
+        return words.every(word => text.includes(word));
+    });
+}
+
+export function memorySize(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return '—';
+    return bytes >= 1e9 ? (bytes/1e9).toFixed(1)+' GB' : Math.round(bytes/1e6)+' MB';
+}
+
+// Local civil time keeps day changes correct across daylight-saving boundaries.
+export function parseAppointment(input, selected, today = new Date()) {
+    const match = input.trim().match(/^(.+?)\s+(?:(today|tomorrow|sun(?:day)?|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?)\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
+    if (!match) return null;
+    const [,title,when,hour,minute,period] = match;
+    let h = Number(hour);
+    const m = Number(minute ?? 0);
+    if (m > 59 || h > 23 || (period && (h < 1 || h > 12)) || (!period && !minute)) return null;
+    if (period) h = h%12 + (period.toLowerCase()==='pm' ? 12 : 0);
+    const date = new Date(when ? today : selected);
+    const day = when?.toLowerCase();
+    if (day === 'tomorrow') date.setDate(date.getDate()+1);
+    else if (day && day !== 'today') {
+        const weekday = ['sun','mon','tue','wed','thu','fri','sat'].indexOf(day.slice(0,3));
+        date.setDate(date.getDate()+(7+weekday-date.getDay())%7);
+    }
+    date.setHours(h,m,0,0);
+    if (date.getHours() !== h) return null;
+    if (day && day !== 'today' && date < today) date.setDate(date.getDate()+7);
+    return {title:title.trim(),start:date.getTime()/1000};
+}

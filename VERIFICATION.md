@@ -1,0 +1,132 @@
+# Luma verification
+
+## Version 27 fullscreen reveal, weather and preferences
+
+The isolated GNOME 50 session exercised repeated edge reveals over a fullscreen Wayland window. Tests covered resting at the edge, moving over the controls, leaving and revealing again, including a separate bottom-edge run. Weather remained visible at 48 px height and 110% width on both 1920 px displays and the 1366 px display with a tray shortcut, headphone indicator and 99+ notifications. An in-memory preferences test verified switch and delay bindings, size controls and time zone validation.
+
+## Version 26 day panel and bar settings
+
+The GNOME 50 test completed 30 interrupted open and close sequences per virtual monitor, including restoration of the anchor, removal of the blur and movement of neighboring pills. The normal and reduced-motion paths passed. A separate display test saved four sample appointments to an isolated Evolution Data Server Personal calendar, read them back, opened an Ayatana AppIndicator menu and checked notification previews. Switching to bottom placement opened Today upward and placed quick settings above the bar. The preferences test used in-memory settings. Forecast captures used the Open-Meteo response for Thiruvananthapuram. The tests do not measure physical display frame pacing or verify remote calendar synchronization.
+
+## Version 25 restored bar
+
+The bar returns to the v22 dimensions. The three-display check covers the 166 × 42 px idle clock, aligned side pills, the expansion origin and both time formats. The 12-hour clock uses tighter horizontal spacing so the date and AM or PM fit.
+
+## Version 24 compact bar
+
+At 100% scaling, the app shortcuts, workspace controls, clock, meters, notification group and quick settings all measured 26 px high at the same vertical position. The isolated GNOME checks covered 1366, 1416 and 1920 px widths. Additional captures checked three-digit percentages, a 99+ badge, a long song title and a WhatsApp Business alert with 12-hour time.
+
+## Version 23 compact clock
+
+The three virtual displays at 100% scaling showed a centered 122 × 26 px idle clock. The test checked for clipped date and time text in both 12-hour and 24-hour modes, verified the day panel opened at the compact clock's top edge, and checked the full-height media and headset transitions.
+
+## Version 22 Alt+Tab layout
+
+The seven-window fixture showed five previews on the first page and two on the second across three virtual displays at 100% scaling. The first page measured 1007 × 208 px, with a 5 px gap below the bar. Each 195 × 160 px card held a 187 × 116 px preview with a 4 px inset. The test checked display focus, number keys, search, switching on Alt release and closing one window. The regular GNOME test also verified selection alignment after reversing direction.
+
+## Version 21 center pill
+
+The three-display GNOME test checked that the expanded greeting and music views replace the compact clock, stay centered on its top edge, and restore the correct clock when closed or moved between displays. It exercised hover, outside clicks, interrupted transitions, reduced motion and album-art animation. The GIF uses frames sampled from Luma's GNOME animation timeline at 20 ms intervals with a stock Ubuntu wallpaper. It illustrates the transition and timing. Physical frame pacing remains unmeasured.
+
+## Version 20 connection card and Codex pill
+
+The GNOME Shell 50 test covered the Codex rings with two sample windows, the headset card on the focused display, switching from one battery to individual levels, ignoring late readings, disconnecting during playback, expiry over a hidden bar, reduced motion and Do Not Disturb. The previews use sample levels. A separate private D-Bus test delivered simulated BlueZ connection, battery and disconnect events. The helper decoded a saved OnePlus Buds 4 battery reply. Live Bluetooth readings from the paired devices remain unverified.
+
+## Version 14 widget surfaces, memory and media
+
+The GNOME Shell 50.1 test used three virtual displays. It verified MB and GB formatting, one circular Codex meter for both quota windows, and the media panel's full-width controls. A synthetic MPRIS player exercised artwork motion, pause, resume, reduced motion and dismissal. A screenshot comparison checked the wallpaper around the media panel for shadow pixels.
+
+## Version 11 contextual alerts and Alt+Tab
+
+The GNOME Shell 50.1 test used three virtual displays and synthetic notifications for both WhatsApp accounts. It verified display selection, account-only labels, click routing, expiry back to playback and Do Not Disturb. It also checked that rapid Alt+Tab navigation interrupts the highlight animation and that the highlight settles over the selected preview. The test used fixture windows and did not open either WhatsApp account.
+
+## Version 6 motion and Activity
+
+The private Ubuntu GNOME Shell 50.1 session used two 1920×1080 virtual displays at 144 Hz and one 1366×768 virtual display at 60 Hz. The stress run passed 30 open, interrupted close, reopen and close cycles per display. It also verified early dismissal during expansion, reduced motion, playback and cover updates, clicking outside over a Wayland window, and unchanged wallpaper pixels around the player.
+
+All three Activity views fit the 1366×768 display. The test checked that CPU and memory rankings are sampled only for their respective open tab, and exercised the GPU device and video memory display with a fixture. The model tests and 13 helper tests passed, including compatibility with the v5 RAM payload. Frame pacing on physical displays was outside this test.
+
+## Ubuntu 26.04.1 upgrade
+
+Luma version 4 was installed and file-verified on Ubuntu 26.04.1 with GNOME Shell 50.1. GNOME's live session still held the version 3 metadata and reported it out of date. Version 4 is enabled for the next sign-in.
+
+The isolated GNOME Shell 50.1 checks covered three displays, app placement, auto-hide, searchable Alt+Tab, numbered shortcuts, clipboard pins, quick settings, album artwork, playback controls and the animated playback indicator. The Ubuntu session stress test completed 30 open, close and reverse cycles per display and restored the Ubuntu Dock and panel. The shadow comparison found zero changed wallpaper pixels outside the media panel. The service tests passed. The Shell 46 code paths are retained. This round tested Shell 50.1.
+
+The test used virtual displays and simulated media and usage accounts. The upgraded physical session will load the release after sign-in.
+
+## Version 2 installation on Ubuntu 24.04
+
+The installed extension and compiled schema matched the version 2 build on Ubuntu 24.04.4 with GNOME Shell 46 on Wayland. After installation, GNOME still reported the active in-memory version as 1. The install left the active handover intact.
+
+## Live sign-in check for version 1
+
+GNOME reported Luma registered, enabled, active and controlling the desktop, with no extension error. The session had one Luma helper. The panel, dock, workspace, media and clipboard conflicts were inactive, and all four Diodon collection preferences were off. The two JavaScript startup errors traced to delayed callbacks in the previous Open Bar extension as it was being disabled. No Luma startup errors were observed.
+
+| Display | Live mode | Scale |
+| --- | --- | --- |
+| Left external, HDMI-1 | 1366 × 768 at 59.79 Hz | 100% |
+| Center primary, DP-1 | 1920 × 1080 at 144 Hz | 100% |
+| Laptop, eDP-1 | 1920 × 1080 at 144 Hz | 100% |
+
+GNOME Shell accessibility reported three sets of the launcher, clipboard, More, quick settings and clock buttons. At the instant sampled, the primary bar was showing, with its media capsule centered on DP-1. Both side bars were hidden. This confirms the three sets of controls exist. Revealing the side bars on the physical displays has not been exercised.
+
+A 20-second live sample measured 0.7% of one logical core for the helper and 34.5% of one logical core for the entire Shell process. Helper proportional memory was about 33 MiB. This was an active session, so the Shell figure includes all compositing and other extensions. It cannot isolate Luma's rendering cost or establish idle behavior.
+
+## What passed in the private version 2 desktop
+
+Tests used three virtual monitors with the requested sizes and nominal refresh rates. A separate home, D-Bus session, GNOME settings and clipboard kept the test independent from the everyday desktop. Screenshots use test favorites, a GTK test app and simulated media metadata.
+
+| Test | Observed result |
+| --- | --- |
+| Width and monitor policy | Ten pins fit on all three screens. The wide bars showed four readings. The smaller one kept CPU. A local app window added an eleventh icon without displacing the pins. |
+| Placement and hiding | The GTK app opened on the targeted monitor. A second launch opened another window on the second target. Maximizing a window hid only its own bar. Moving a window moved its indicator. Closing a previewed window dismissed the preview. |
+| Keyboard | Virtual keyboard input opened the clipboard and launcher. Super + 3 launched the fixture exactly once. Alt + Tab opened search. Typing filtered the list and releasing Alt selected the result. Escape and the single-window decision are also covered by direct tests. |
+| Clipboard | Captured two synthetic texts and two PNGs, saved one of each, reloaded just that pair, then removed the saved image. Reloading the widget retained only the text pin. Diodon settings returned to their prior values when history was turned off. |
+| Panels | The clock, media, world clocks, sound, controls, activity, usage, WhatsApp, clipboard, workspace, overflow, search, display, window preview, notification and GNOME quick-settings panels opened. Headless sound reported no devices. |
+| Monitoring | Hidden bars requested no metrics. Revealing the small one requested CPU. Restarting a terminated helper restored fresh readings. Unit tests cover discarding the old CPU baseline and keeping Codex timestamps through visibility changes. |
+| Recovery | Rebuilding monitor views closed an open panel. Disabling the extension restored the GNOME panel, Ubuntu Dock and settings. Repeated handover and restoration preserved independent extension choices in the settings test. |
+
+## Animation measurements
+
+Balanced uses 210 ms reveal, 155 ms hide, 260 ms panel expansion and 190 ms collapse. GNOME's slow-down multiplier was set to 0.75 in the test. The test inspected the actual Clutter transition durations, reversed a close partway through, checked opacity continuity, checked completion, and repeated with animations disabled. The track title changed while the panel was opening. The test waited on transition completion signals. Version 2 starts the opening transition at opacity 22/255. The first callback therefore measures the first update after the open request. This is a different threshold from version 1, which started transparent. Do not use these timings as a direct speedup comparison.
+
+These are software-rendered, headless timing diagnostics. The virtual frame clock can advance faster than wall time. A first nonzero opacity sample is a compositor event, and it does not establish when a pixel reached the physical screen. Compare physical presentation separately using Mutter frame clocks and a trace at the actual refresh rates. The two-refresh targets are about 13.9 ms at 144 Hz and 33.3 ms at 60 Hz. Check variable refresh independently.
+
+### Final isolated stress run on version 2
+
+The installed source passed 90 panel cycles. A three-second synthetic Codex response yielded both usage windows from one request across initial visibility changes. The table shows 95th percentiles measured from the call that opened the panel. The first value comes from the first frame callback observing nonzero opacity. The second comes from the end of the opening transition.
+
+| Display | Virtual mode | Cycles | First opacity sample | Opening completed |
+| --- | --- | --- | --- | --- |
+| 1 | 1920 × 1080 at 144 Hz | 30 | 9.9 ms | 265.3 ms |
+| 2 | 1920 × 1080 at 144 Hz | 30 | 9.0 ms | 261.0 ms |
+| 3 | 1366 × 768 at 60 Hz | 30 | 14.6 ms | 263.8 ms |
+
+All three P95 first-callback times were within two nominal refresh intervals in this run. No assertion failed. Physical input-to-display latency, missed frames, and parity with Oriel remain unverified.
+
+### Visual and player tests
+
+A temporary D-Bus player announced MPRIS metadata using a local Ubuntu background as its cover. GNOME discovered it, the compact and expanded covers rendered, the elapsed and total times appeared, and the pause and resume actions updated the bar. The test checked reuse of the same player panel on another output. The desktop tint changed when the test wallpaper switched from the aurora to a light image. CPU, graphics and memory selectors worked in the expanded panel. The previous standalone probe also passed on the small layout.
+
+The app sandbox denied direct inspection of the actual Spotify metadata. The production code consumes GNOME's player metadata. Live Spotify CDN retrieval has not been verified. Unit tests used a simulated HTTPS response and checked URL restrictions, redirection rejection, old responses and the in-memory artwork cache. Nine Python tests and the JavaScript policy tests passed.
+
+## Device and account boundaries
+
+- The installed Codex CLI returned two rate-limit windows. Account identity was not read. The isolated stress run uses a delayed fixture so screenshots can be shared without exposing usage.
+- NVIDIA usage and the LG display's DDC/CI brightness responded to read-only queries. The Dell E1916HV did not expose a working DDC/CI control. No brightness was changed. Intel GPU usage is not shown.
+- Both Chrome profile directories exist. The Business desktop shortcut's delegated Chrome app was unavailable. Luma falls back to a dedicated Chrome app window in Profile 1. The actual account in that profile, sign-in state, and notification attribution are unverified.
+- Native audio routing, microphone, capture, battery, networking and power actions still require a physical-session check. Tests avoided changing actual settings or sending messages.
+- The isolated session restored real Ubuntu Dock. Its log included GLib file-icon warnings around dock startup and restoration. Existing Clipboard Indicator enablement and Diodon preferences were exercised with isolated settings. The live session check above confirmed the settings handover. Capturing personal clipboard data was outside the test.
+- A monitor-view rebuild was exercised with a panel open. A physical cable change, lock and unlock, and placement behavior in everyday applications remain unverified.
+
+## Measuring real idle cost
+
+Run the command matching the current desktop state from the Luma directory. Leave the desktop idle for five minutes during each run. The label records the state for comparison. The script only reads counters. For the hidden test all three bars must be covered. Close other GNOME test sessions before comparing.
+
+```sh
+/usr/bin/python3 tools/measure-idle.py original
+/usr/bin/python3 tools/measure-idle.py visible
+/usr/bin/python3 tools/measure-idle.py hidden
+```
+
+CPU is expressed as a percentage of one logical core. The script reports context switches for threads present at both ends. Actual scheduler wakeups require tracing. The counter reader was checked against the current Shell process. No five-minute comparison or physical refresh-rate claim is included.

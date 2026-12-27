@@ -1,0 +1,8 @@
+{
+  "uuid": "luma@athul.local",
+  "name": "Luma",
+  "description": "Adaptive workspace and application bars for Ubuntu with GNOME Shell.",
+  "shell-version": ["46", "50"],
+  "version": 27,
+  "settings-schema": "org.gnome.shell.extensions.luma"
+}

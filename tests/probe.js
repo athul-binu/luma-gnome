@@ -1,0 +1,836 @@
+// Imported only by the disposable GNOME Shell used in isolated.sh.
+import Meta from 'gi://Meta';
+import St from 'gi://St';
+import Clutter from 'gi://Clutter';
+import {History} from './history.js';
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
+import Shell from 'gi://Shell';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+import {after} from './support.js';
+import {artworkDrift} from './design.js';
+const wait = ms => new Promise(resolve => after(ms,resolve));
+const settled = transition=>new Promise((resolve,reject)=>{
+    if (!transition) {resolve(); return;}
+    const timer=after(2000,()=>reject(new Error('Animation timed out')));
+    transition.connect('stopped',(_t,finished)=>{
+        GLib.Source.remove(timer);
+        if (finished) resolve();
+        else reject(new Error('Unexpected interruption'));
+    });
+});
+const dir = GLib.getenv('RUN');
+const sameBounds = (a, b) => a.every((value, i) => Math.abs(value - b[i]) < .05);
+const descendants = actor => [actor,...actor.get_children().flatMap(descendants)];
+const labels = actor => descendants(actor).filter(node=>node instanceof St.Label).map(node=>node.text);
+async function until(check) {
+    for (let attempt=0;attempt<60;attempt++) {
+        if (check()) break;
+        await wait(100);
+    }
+    await wait(250);
+}
+async function snap(m,name,h=110) {
+    const stream = Gio.File.new_for_path(dir+'/'+name+'.png').replace(null,false,Gio.FileCreateFlags.PRIVATE,null);
+    try {
+        await new Shell.Screenshot().screenshot_area(m.x,m.y,m.width,Math.min(m.height,h),stream);
+    } finally { stream.close(null); }
+}
+export async function probe(ext) {
+    if (!dir?.startsWith('/tmp/luma-session.') || GLib.get_home_dir() !== dir+'/home') return;
+    if (global._lumaTesting) return;
+    global._lumaTesting = true;
+    try {
+        const assert = (ok,msg) => { if (!ok) throw Error(msg); };
+        await wait(2800);
+        Main.overview.hide();
+        await wait(1300);
+        console.log('LUMA bars ' + ext.bars.map(b => [b.m.width,b.m.height,b.m.index,b.shown,b.groups.length]));
+        console.log('LUMA readings '+ext.feed.keys+' ready '+ext.feed.ready);
+        assert(Main.extensionManager.lookup('ubuntu-dock@ubuntu.com')?.state===2,'Dock handover');
+        const small = ext.bars.find(b=>b.m.width===1366);
+        const wide = ext.bars.find(b=>b.m.width===1920);
+        if (!wide || !small) throw Error('missing display');
+        for (const bar of ext.bars) {
+            const {clock, scale} = bar;
+            assert(clock.width === 156*scale && clock.height === 38*scale, 'Idle clock size');
+            assert(clock.x + clock.width/2 === bar.m.width/2, 'Clock is off center');
+            assert(sameBounds(clock.get_transformed_position(), [bar.m.x + clock.x,bar.y]),
+                'Mismatched clock and expansion origin');
+            for (const pill of [...bar.left.get_children(), ...bar.right.get_children()]) {
+                assert(pill.height === clock.height && pill.get_transformed_position()[1] === bar.y,
+                    'Side pill is out of line with the clock');
+            }
+        }
+        const using24Hours = ext.clock24;
+        for (const format of [true,false]) {
+            ext.clock24 = format;
+            wide.updateTime();
+            await wait(90);
+            assert([wide.date,wide.timeLabel].every(node=>!node.clutter_text.get_layout().is_ellipsized()),
+                'Clock clipped a date or time');
+            await snap({x:wide.m.x+wide.clock.x-20,y:wide.m.y,width:wide.clock.width+40,height:54},
+                format ? 'clock-24' : 'clock-12');
+        }
+        ext.clock24 = using24Hours;
+        wide.updateTime();
+        assert(wide.stats.codex.child.first_child instanceof St.Icon,'Original Codex icon in bar');
+        const pill = wide.stats.codex;
+        const savedUsage = ext.feed.readings.get('codex');
+        ext.feed.readings.set('codex',{value:[{minutes:300,used:61},{minutes:10080,used:42}]});
+        wide.refresh('codex');
+        await wait(100);
+        assert(pill.child.get_child_at_index(1) instanceof St.DrawingArea &&
+            labels(pill).join() === '61%' && pill.accessible_name.includes('7d 42%'),
+            'Codex pill should show a dial and primary usage, with both windows accessible');
+        const [pillX,pillY] = pill.get_transformed_position();
+        await snap({x:Math.round(pillX)-8,y:Math.round(pillY)-8,
+            width:pill.width+16,height:pill.height+16},'codex-pill');
+        if (savedUsage) ext.feed.readings.set('codex',savedUsage);
+        else ext.feed.readings.delete('codex');
+        wide.refresh('codex');
+        await snap(wide.m,'wide');
+        await snap(small.m,'small');
+        if (!ext.open || !ext.feed.ready) throw Error('helper missing');
+        assert(ext.feed.get('cpu') !== undefined,'No CPU sample');
+        console.log('LUMA APIs '+typeof Clutter.keysym_to_unicode+' '+typeof global.display.get_current_monitor);
+        for (const bar of ext.bars) {
+            assert(bar.left.x+bar.left.width<bar.clock.x && bar.clock.x+bar.clock.width<bar.right.x,'Overlapping groups');
+            assert(bar.tiles.length===bar.groups.length,'pins overflow');
+            bar.show(false);
+        }
+        await wait(330);
+        assert(!ext.feed.keys.length, 'Hidden demand');
+        small.show(true);
+        await wait(320);
+        assert(ext.feed.keys.join() === 'cpu','Small demand '+ext.feed.keys);
+        const cb = St.Clipboard.get_default();
+        cb.set_text(St.ClipboardType.CLIPBOARD,'Luma pinned sample');
+        await wait(220);
+        assert(ext.history.entries.length===1,'Clipboard capture');
+        await ext.history.pin(ext.history.entries[0]);
+        cb.set_text(St.ClipboardType.CLIPBOARD,'Ephemeral item');
+        await wait(180);
+        assert(ext.history.entries.length===2 && ext.history.entries[0].file,'Clipboard pin');
+        const png = GLib.base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+        const png2 = GLib.base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVQI12P4DwABAQEAG7buVgAAAABJRU5ErkJggg==');
+        cb.set_content(St.ClipboardType.CLIPBOARD,'image/png',new GLib.Bytes(png));
+        await wait(240);
+        const image = ext.history.entries.find(item=>!item.text);
+        assert(image,'Image capture');
+        await ext.history.pin(image);
+        cb.set_content(St.ClipboardType.CLIPBOARD,'image/png',new GLib.Bytes(png2));
+        await wait(240);
+        assert(ext.history.entries.length===4,'Second image');
+        for (const bar of ext.bars) {
+            ext.open(bar,'history',bar.more);
+            await wait(100);
+            assert(ext.history.entries.filter(e=>e.file).length===2 && ext.pane,'Shared history');
+            ext.close(true);
+        }
+        const h = new History(()=>{});
+        await wait(220);
+        assert(h.entries.length===2 && h.entries.some(e=>e.summary==='Luma pinned sample') &&
+            h.entries.find(e=>!e.text)?.bytes.equal(new GLib.Bytes(png)),'Restored pins '+h.entries.length);
+        await ext.history.pin(image);
+        assert(!image.file,'Image unpin');
+        h.destroy();
+        console.log('LUMA clipboard OK');
+        for (const kind of ['home','calendar','weather','alerts','tray','more','sound','stats','codex','whatsapp','history','workspaces','apps','launcher','display','preview']) {
+            const start = ['home','weather','calendar'].includes(kind)?small.clock:kind==='launcher'?small.launcher:small.more;
+            ext.open(small,kind,start,kind==='preview'?small.groups[0]:null);
+            await wait(kind==='stats'?950:370);
+            assert(ext.pane?.kind===kind,'Failed to open '+kind);
+            const p = ext.pane.actor;
+            if (kind==='calendar') {
+                const agenda = ext.pane.agenda;
+                assert(agenda.cells.length===42,'Six calendar weeks');
+                const current = agenda.selected.getMonth();
+                agenda.month(1);
+                assert(agenda.selected.getMonth()===(current+1)%12,'Month navigation');
+                agenda.month(0);
+                assert(agenda.selected.getMonth()===current,'Return to today');
+                await wait(120);
+            }
+            if (kind==='home') {
+                const home = ext.pane;
+                assert(small.clock.opacity === 0 && p.y === small.clock.get_transformed_position()[1] &&
+                    Math.abs(p.x + p.width/2 - small.m.x - small.m.width/2) <= .5,
+                    'The clock should become one top-centered panel');
+                assert(home.actor.has_style_class_name('lu-idle') && home.title.text.startsWith('Good ') &&
+                    home.localTime.text === small.timeLabel.text && home.localDate.text.includes(','),
+                    'Missing greeting, date or local time');
+                await snap({x:p.x-24,y:small.m.y,width:p.width+48,height:small.m.height},'greeting',p.height+36);
+            }
+            if (kind==='more') {
+                ext.feed.readings.set('ip',{value:[['Local network','192.0.2.24']]});
+                ext.pane.update('ip');
+                await wait(220);
+            }
+            if (kind==='stats') {
+                const detailKeys = {cpu:['cores','top-cpu'], gpu:[], ram:['top-ram']};
+                for (const metric of ['cpu','gpu','ram']) {
+                    ext.pane.selectMetric(metric);
+                    assert(ext.pane.metric===metric && ext.pane.tabs[metric].checked,'Metric switching');
+                    const demand = ext.feed.keys.filter(key => key === 'cores' || key.startsWith('top-'));
+                    assert(demand.join()===detailKeys[metric].join(),'Unexpected detail sampling for '+metric);
+                    await wait(220);
+                    if (metric==='cpu') assert(descendants(ext.pane.metricBody).some(node=>
+                        node instanceof St.DrawingArea && node.height===44*small.scale && node.width>p.width*.83),
+                        'CPU history did not fill its panel row');
+                    if (metric==='gpu') {
+                        const actual = ext.feed.readings.get('gpu');
+                        ext.feed.readings.set('gpu',{value:42,
+                            metrics:{device:'Test NVIDIA GPU',used:2*1024**3,total:8*1024**3}});
+                        ext.pane.update('gpu');
+                        assert(labels(p).includes('Test NVIDIA GPU') && labels(p).includes('2.1 GB / 8.6 GB'),
+                            'Missing device or VRAM');
+                        await wait(35);
+                        await snap(small.m,'stats-gpu',Math.ceil(p.height)+92);
+                        if (actual) ext.feed.readings.set('gpu',actual);
+                        else ext.feed.readings.delete('gpu');
+                        ext.pane.update('gpu');
+                    } else {
+                        const fileManager = Shell.AppSystem.get_default().lookup_app('org.gnome.Nautilus.desktop')?.get_app_info();
+                        assert(fileManager?.get_icon(),'Missing File Manager icon fixture');
+                        const key = 'top-'+metric;
+                        const actual = ext.feed.readings.get(key);
+                        const amounts = metric==='ram' ? [2289,488] : [10,5];
+                        ext.feed.readings.set(key,{value:[[fileManager.get_name(),amounts[0]],['fixture-unknown-process',amounts[1]]]});
+                        ext.pane.update(key);
+                        const comparisonBars = descendants(ext.pane.metricBody).filter(node=>
+                            node instanceof St.DrawingArea && node.height===5*small.scale && node.get_parent().visible);
+                        assert(comparisonBars.length===2,'Missing process comparison bars');
+                        if (metric==='ram') assert(labels(p).includes('2.4 GB') && labels(p).includes('512 MB'),
+                            'Missing automatic GB and MB formatting');
+                        const icons = descendants(ext.pane.metricBody).filter(node=>node instanceof St.Icon);
+                        assert(icons.some(node=>node.gicon?.equal(fileManager.get_icon())),'Missing native app icon');
+                        assert(icons.some(node=>node.gicon?.equal(Gio.ThemedIcon.new('application-x-executable-symbolic'))),
+                            'Missing fallback process icon');
+                        if (actual) ext.feed.readings.set(key,actual);
+                        else ext.feed.readings.delete(key);
+                        ext.pane.update(key);
+                        await snap(small.m,'stats-'+metric,Math.ceil(p.height)+92);
+                    }
+                    assert(p.height+p.y-small.m.y<small.m.height,'Oversized '+metric+' view');
+                }
+            }
+            if (kind==='codex') {
+                const actual = ext.feed.readings.get('codex');
+                const time = Math.floor(Date.now()/1000);
+                ext.feed.readings.set('codex',{time,value:[
+                    {minutes:300,used:28,reset:time+6000},{minutes:10080,used:100,reset:time+259200},
+                ]});
+                ext.pane.update('codex');
+                const quota = labels(ext.pane.quota);
+                assert(['5-hour window','7-day window','72%','0%'].every(value=>quota.includes(value)) &&
+                    quota.filter(value=>value.startsWith('Resets ')).length===2,'Incomplete quota detail');
+                assert(p.last_child.first_child.first_child instanceof St.Icon,'Missing Codex header icon');
+                assert(descendants(ext.pane.quota).filter(node=>node instanceof St.DrawingArea).length===1,
+                    'Quota should share one circular drawing area');
+                await wait(50);
+                await snap(small.m,'codex-limits',Math.ceil(p.height)+92);
+                if (actual) ext.feed.readings.set('codex',actual);
+                else ext.feed.readings.delete('codex');
+                ext.pane.update('codex');
+            }
+            console.log('LUMA '+kind+' '+p.width+'×'+p.height);
+            assert(p.height+p.y-small.m.y<small.m.height,'oversized '+kind);
+            if (kind==='launcher') {
+                ext.pane.entry.set_text('files');
+                assert(ext.pane.results.length,'Launcher filter');
+            }
+            await snap(small.m,kind,Math.min(768,Math.ceil(p.height+92)));
+            ext.close(true);
+        }
+        for (const role of ['dateMenu','quickSettings']) {
+            ext.native(small,role,role==='dateMenu'?small.clock:small.quick);
+            await wait(430);
+            assert(ext.nativeMenu?.menu.isOpen,role+' did not open');
+            await snap(small.m,role,680);
+            ext.close(true);
+        }
+        console.log('LUMA menus OK');
+        await wait(400);
+        St.Settings.get().slow_down_factor = .75;
+        const sample = {trackTitle:'After the Rain',trackArtists:['Test player'],status:'Playing',
+            trackCoverUrl:'file://'+dir+'/cover.png',
+            duration:247000000,position:93000000,sourceName:'Spotify',
+            canGoPrevious:true,canGoNext:true};
+        if (GLib.getenv('LUMA_STRESS')) {
+            await until(()=>ext.feed.get('codex')?.[0]?.used===28);
+            assert(ext.feed.get('codex')?.length===2,'Two limit periods');
+            const bytes = GLib.file_get_contents(dir+'/home/calls')[1];
+            assert(new TextDecoder().decode(bytes).trim()==='read','Repeated Codex request');
+            console.log('LUMA delayed Codex cache OK');
+        }
+        const fixture=Gio.Subprocess.new(['/usr/bin/python3',dir+'/fixture-player.py'],Gio.SubprocessFlags.NONE);
+        await until(()=>ext.player()?.trackTitle==='After the Rain');
+        assert(ext.player()?.trackTitle==='After the Rain','MPRIS discovery');
+        const realPlayer = ext.player;
+        ext.time();
+        await until(()=>!!ext.feed.get('art')?.icon);
+        assert(ext.feed.get('art')?.icon,'Missing cover');
+        assert(small.clock.height === small.h && small.clock.get_transformed_position()[1] === small.y &&
+            small.musicIcon.height <= small.h, 'Playing artwork exceeds the bar');
+        assert(ext.feed.get('palette')?.length===3,'Missing wallpaper colors');
+        const business = new MessageTray.Source({title:'WhatsApp Business'});
+        const personal = new MessageTray.Source({title:'WhatsApp Personal'});
+        const notice = source => source.addNotification(new MessageTray.Notification({
+            source,title:'Sample sender',body:'Sample message',
+        }));
+        const destination = ext.target;
+        const openWhatsApp = ext.openWhatsApp;
+        const banners = ext.notifications.get_boolean('show-banners');
+        try {
+            ext.target = () => small;
+            ext.notifications.set_boolean('show-banners',true);
+            const messages = new MessageTray.Source({title:'Messages'});
+            Main.messageTray.add(messages);
+            notice(messages);
+            assert(small.preview?.body==='Sample message','Incoming notification preview');
+            ext.settings.set_boolean('notification-previews',false);
+            assert(!small.preview && !ext.recentNotices().length,'Disabled preview still visible');
+            ext.settings.set_boolean('notification-previews',true);
+            messages.destroy();
+            const buds = {event:'connect',id:1,name:'OnePlus Buds 4'};
+            ext.headsetNotice(buds);
+            const card = ext.headset;
+            assert(card?.bar === small && small.clock.opacity === 0, 'Headset should replace the focused capsule');
+            ext.headsetNotice({event:'levels',id:1,battery:73});
+            assert(labels(card.actor).includes('73%'), 'BlueZ battery missing');
+            ext.headsetNotice({event:'levels',id:1,left:80,right:70,case:40});
+            ext.headsetNotice({event:'levels',id:2,left:12});
+            await wait(370);
+            assert(labels(card.actor).join() === 'Connected,OnePlus Buds 4,L,80%,R,70%,Case,40%',
+                'Incorrect component values');
+            assert(!card.motion.timeline && card.actor.y === small.clock.get_transformed_position()[1],
+                'Headset motion did not settle at the clock');
+            await snap({x:card.actor.x-42,y:small.m.y,width:card.actor.width+84,height:158},'headset',158);
+            ext.headsetNotice({event:'disconnect',id:1});
+            await wait(300);
+            assert(!ext.headset && small.clock.opacity === 255 && small.playing,'Playback capsule did not return');
+            small.show(false);
+            await wait(200);
+            ext.headsetNotice(buds);
+            assert(ext.headset?.bar === small && !small.shown, 'Hidden bar missed the connection');
+            await wait(5900);
+            assert(!ext.headset && !small.shown && small.clock.opacity === 255, 'Auto-dismiss disturbed auto-hide');
+            small.show(true);
+            await wait(250);
+            St.Settings.get().inhibit_animations();
+            try {
+                ext.headsetNotice(buds);
+                assert(!ext.headset.motion.timeline,'Headset ignored reduced motion');
+                ext.headsetNotice({event:'disconnect',id:1});
+                assert(!ext.headset,'Reduced-motion headset dismissal');
+            } finally { St.Settings.get().uninhibit_animations(); }
+            console.log('LUMA headset connection and battery OK');
+            Main.messageTray.add(business);
+            Main.messageTray.add(personal);
+            notice(business);
+            assert(small.alert==='business' && !wide.alert && !small.playing && wide.playing,'Wrong alert display');
+            assert(small.alertIcon.gicon?.get_file()?.get_basename()==='whatsapp.png','Missing WhatsApp icon');
+            assert(small.date.text==='WhatsApp Business','Alert labels must contain only the account');
+            await wait(300);
+            assert(!small.date.clutter_text.get_layout().is_ellipsized(),'WhatsApp account label is clipped');
+            await snap(small.m,'contextual-alert');
+            await wait(4500);
+            assert(!small.alert && small.playing,'Alert did not expire back to media');
+            notice(personal);
+            let opened;
+            ext.openWhatsApp = account=>{ opened=account; };
+            small.clock.emit('clicked',1);
+            assert(opened==='personal' && !ext.pane,'Alert opened the wrong account');
+            ext.activate({get_id:()=> 'vicinae-whatsapp-business.desktop'},small.m.index);
+            assert(opened==='business','Pinned WhatsApp launch bypassed account window routing');
+            ext.notifications.set_boolean('show-banners',false);
+            ext.headsetNotice(buds);
+            assert(!ext.headset,'Do Not Disturb allowed a headset alert');
+            notice(business);
+            assert(!small.alert,'Do Not Disturb allowed a contextual alert');
+        } finally {
+            ext.target = destination;
+            ext.openWhatsApp = openWhatsApp;
+            ext.notifications.set_boolean('show-banners',banners);
+            small.showAlert(null);
+            business.destroy();
+            personal.destroy();
+        }
+        console.log('LUMA contextual WhatsApp alerts OK');
+        const levelScale = bar => bar.levels.get_children().map(mark => mark.scale_y).join(',');
+        const levelMoves = bar => bar.levels.get_children().every(mark =>
+            !!mark.get_transition('luma-playback-level'));
+        await wait(2200);
+        const initialLevels = ext.bars.map(levelScale);
+        await wait(157);
+        for (const [index, bar] of ext.bars.entries())
+            assert(levelMoves(bar) && levelScale(bar)!==initialLevels[index],'Sustained playback motion');
+        small.show(false);
+        assert(!levelMoves(small) && levelMoves(wide),'Hidden display paused independently');
+        small.show(true);
+        await wait(260);
+        assert(levelMoves(small),'Playback motion on reveal');
+        St.Settings.get().inhibit_animations();
+        try {
+            assert(ext.bars.every(bar=>!levelMoves(bar)),'Reduced motion stops all playback bars');
+        } finally {
+            St.Settings.get().uninhibit_animations();
+        }
+        assert(ext.bars.every(levelMoves),'Playback motion resumes after reduced motion');
+        await wait(380);
+        ext.open(small,'home',small.clock);
+        await wait(360);
+        await until(()=>ext.pane.elapsed?.text.startsWith('1:'));
+        assert(ext.pane.length.text==='4:07' && ext.pane.elapsed.text.startsWith('1:'),'Playback time');
+        const backdrop = ext.pane.artworkBackdrop;
+        assert(!ext.pane.actor.has_style_class_name('lu-idle') && !small.clock.opacity,
+            'Player has a second clock or idle background');
+        const glows = backdrop.get_children().filter(node=>node instanceof St.DrawingArea);
+        assert(backdrop.width===ext.pane.actor.width && backdrop.height===ext.pane.actor.height,
+            'Artwork gradient must span the whole widget');
+        assert(ext.pane.mediaBox.first_child.width===ext.pane.mediaBox.width,
+            'Artwork background narrowed the player controls');
+        assert(ext.feed.get('art')?.accents?.length===2 && glows.length===2 &&
+            glows.every(glow=>glow.get_transition(artworkDrift)),'Missing artwork drift');
+        const glowPositions = glows.map(glow=>glow.translation_x);
+        await wait(300);
+        assert(glows.every((glow,i)=>glow.translation_x!==glowPositions[i]),'Artwork gradient did not move');
+        St.Settings.get().inhibit_animations();
+        try {
+            assert(glows.every(glow=>!glow.get_transition(artworkDrift)),'Artwork motion ignored reduced motion');
+        } finally { St.Settings.get().uninhibit_animations(); }
+        await snap(small.m,'media',Math.ceil(ext.pane.actor.height)+90);
+        await wait(650);
+        await snap(small.m,'media-flow',Math.ceil(ext.pane.actor.height)+90);
+        await snap(wide.m,'playing');
+        assert(ext.pane.actor.height<small.m.height-60,'Oversized music card');
+        const panel = ext.pane.actor;
+        const shadowBounds = [panel.x-small.m.x,panel.y-small.m.y,panel.width,panel.height];
+        ext.close(true);
+        assert(glows.every(glow=>!glow.get_transition(artworkDrift)),'Closed panel kept animating');
+        await wait(380);
+        // The same wallpaper pixels outside the widget must remain unchanged.
+        await snap(small.m,'media-closed',Math.ceil(shadowBounds[3])+90);
+        GLib.file_set_contents(dir+'/media-bounds.json',JSON.stringify(shadowBounds));
+        ext.open(small,'home',small.clock);
+        await wait(350);
+        const reused=ext.pane.actor;
+        ext.player().playPause();
+        await until(()=>ext.player()?.status==='Paused');
+        assert(!small.playing && !small.levels.visible && ext.bars.every(bar=>!levelMoves(bar)) &&
+            glows.every(glow=>!glow.get_transition(artworkDrift)),'Pause state');
+        ext.player().playPause();
+        await until(()=>ext.player()?.status==='Playing');
+        assert(small.playing && small.levels.visible && ext.bars.every(levelMoves) &&
+            glows.every(glow=>glow.get_transition(artworkDrift)),'Resume state');
+        ext.close(true);
+        ext.open(wide,'home',wide.clock);
+        assert(ext.pane.actor===reused,'Warm player reuse');
+        await wait(400);
+        assert(small.clock.opacity === 255 && wide.clock.opacity === 0, 'Clock visibility leaked between displays');
+        ext.close(true);
+        fixture.force_exit();
+        await until(()=>!ext.player());
+        console.log('LUMA MPRIS cover, progress and controls OK');
+        ext.player = ()=>sample;
+        ext.time();
+        const bg=new Gio.Settings({schema_id:'org.gnome.desktop.background'});
+        const original=bg.get_string('picture-uri');
+        const originalPalette=ext.feed.get('palette');
+        bg.set_string('picture-uri','file://'+dir+'/light.png');
+        await until(()=>ext.feed.get('palette') && ext.feed.get('palette')!==originalPalette);
+        await wait(1000);
+        assert(ext.feed.get('palette') && ext.feed.get('palette')!==originalPalette,'Changing palette');
+        await snap(wide.m,'light');
+        bg.set_string('picture-uri',original);
+        await wait(750);
+        const cycles = GLib.getenv('LUMA_STRESS') ? 30 : 1;
+        for (const bar of ext.bars) {
+            const lag = [], finish = [], readings = [];
+            ext.open(bar,'home',bar.clock);
+            const early = ext.pane;
+            assert(early.motion.blur,'Missing single-actor focus blur');
+            await new Promise(resolve => {
+                const opening = early.motion.timeline;
+                const id = opening.connect('new-frame', () => {
+                    if (opening.get_progress() < .2) return;
+                    opening.disconnect(id);
+                    resolve();
+                });
+            });
+            const partial = early.motion.snapshot();
+            ext.close();
+            assert(sameBounds(early.motion.snapshot().bounds,partial.bounds),'Closing jumped from a partial open');
+            await settled(early.motion.timeline);
+            assert(!early.motion.surface.visible,'Early close left a visible surface');
+            for (let n=0;n<cycles;n++) {
+                bar.show(true);
+                const start = GLib.get_monotonic_time();
+                ext.open(bar,'home',bar.clock);
+                const {actor:p, motion} = ext.pane;
+                const opening = motion.timeline;
+                const capsule = motion.capsule();
+                assert(opening?.get_duration()===260,'No open transition');
+                assert(sameBounds(motion.snapshot().bounds, capsule),'Panel must begin inside the capsule');
+                const now = ()=>(GLib.get_monotonic_time()-start)/1000;
+                let first = false;
+                let anchored = true;
+                opening.connect('new-frame',(_t,t)=>{
+                    const {bounds, opacity} = motion.snapshot();
+                    anchored &&= Math.abs(bounds[1]-capsule[1]) < .1 &&
+                        Math.abs(bounds[0]+bounds[2]/2 - (bar.m.x+bar.m.width/2)) <= .5;
+                    if (n===0 && readings.length<6) readings.push([now(),t,bounds[3],opacity]);
+                    if (!first && bounds[3]>capsule[3]) {first=true;lag.push(now());}
+                });
+                opening.connect('completed',()=>finish.push(now()));
+                sample.trackTitle='Studio session '+(n+1);
+                ext.time();
+                await settled(opening);
+                assert(anchored && bar.clock.opacity === 0, 'Clock moved off its center or remained visible');
+                assert(p.opacity===255 && sameBounds(motion.snapshot().bounds, motion.panel()),'Opening stalled');
+                assert(!motion.blur && bar.left.translation_x < 0 && bar.right.translation_x > 0,
+                    'Blur remained or adjacent pills failed to move');
+                assert(p.has_clip===false,'Controls remained clipped after opening');
+                ext.close();
+                const old = [...ext.retired][0];
+                const closing = old.motion.timeline;
+                assert(closing?.get_duration()===200,'Missing close animation');
+                // Headless Mutter advances its synthetic frame clock faster than wall time.
+                await new Promise(resolve=>{
+                    let id = closing.connect('new-frame', () => {
+                        if (old.actor && old.actor.opacity > 0 && old.actor.opacity < 255) {
+                            closing.disconnect(id);
+                            resolve();
+                        }
+                    });
+                    closing.connect('stopped',resolve);
+                });
+                assert(old.actor?.opacity>0 && old.actor?.opacity<255,'No intermediate close frame');
+                const state = old.motion.snapshot();
+                ext.open(bar,'home',bar.clock);
+                const resumed = ext.pane.motion.snapshot();
+                assert(resumed.opacity===state.opacity && sameBounds(resumed.bounds,state.bounds),'Panel restart');
+                await settled(ext.pane.motion.timeline);
+                assert(ext.pane.actor.opacity===255,'Panel stuck');
+                ext.close();
+                await settled([...ext.retired][0]?.motion.timeline);
+                await wait(16);
+                assert(!ext.retired.size && bar.clock.opacity === 255,'Leaked panel or missing clock');
+            }
+            const p95 = list => list.sort((a,b)=>a-b)[Math.ceil(list.length*.95)-1];
+            console.log('LUMA cycles '+cycles+' monitor '+bar.m.index+' first '+p95(lag)+' finished '+p95(finish)+' sample '+JSON.stringify(readings));
+        }
+        St.Settings.get().inhibit_animations();
+        try {
+            ext.open(small,'home',small.clock);
+            const {actor, motion} = ext.pane;
+            assert(actor.opacity===255 && small.clock.opacity===0 && !motion.timeline &&
+                sameBounds(motion.snapshot().bounds,motion.panel()),'Reduce motion');
+            ext.close();
+            assert(!ext.retired.size && small.clock.opacity === 255,'Reduced motion close');
+        } finally {St.Settings.get().uninhibit_animations();}
+        ext.player = realPlayer;
+        ext.time();
+        console.log('LUMA reversals OK');
+        const app = Shell.AppSystem.get_default().lookup_app('org.luma.Fixture.desktop');
+        assert(app,'No test app');
+        ext.activate(app,small.m.index);
+        await until(()=>app.get_windows()[0]?.get_monitor()===small.m.index);
+        const w = app.get_windows()[0];
+        assert(w?.get_monitor()===small.m.index,'Initial placement '+w?.get_monitor()+' vs '+small.m.index);
+        assert(small.groups.length===11 && wide.groups.length===10,'Local running group');
+        assert(ext.target(w)===small,'Keyboard destination');
+        const seat = Clutter.get_default_backend().get_default_seat();
+        const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const moveTo = async (x, y) => {
+            // Place the pointer on the intended monitor before injecting the click.
+            seat.warp_pointer(Math.round(x), Math.round(y));
+            await wait(65);
+            let [pointerX, pointerY] = global.get_pointer();
+            if (Math.abs(pointerX - x) > 1 || Math.abs(pointerY - y) > 1) {
+                pointer.notify_relative_motion(GLib.get_monotonic_time(), x - pointerX, y - pointerY);
+                await wait(90);
+                [pointerX, pointerY] = global.get_pointer();
+            }
+            assert(Math.abs(pointerX - x) <= 1 && Math.abs(pointerY - y) <= 1,
+                'Test pointer failed to reach ' + [x, y] + ' and landed at ' + [pointerX, pointerY]);
+        };
+        const click = async (x, y) => {
+            await moveTo(x, y);
+            pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.PRESSED);
+            await wait(45);
+            pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.RELEASED);
+            await wait(70);
+        };
+        const frame = w.get_frame_rect();
+        const clickActor = async actor => {
+            const [x, y] = actor.get_transformed_position();
+            const [width, height] = actor.get_transformed_size();
+            await click(x + width / 2, y + height / 2);
+        };
+        const middle = wide.m.x + wide.m.width/2;
+        await moveTo(middle, wide.m.y + 30);
+        await wait(520);
+        assert(ext.pane?.hover && ext.pane.bar === wide && !wide.clock.opacity,
+            'Hover lost the center pill during expansion');
+        await moveTo(middle, wide.m.y + 155);
+        await wait(220);
+        assert(ext.pane?.hover, 'Moving into the expanded pill dismissed it');
+        await moveTo(middle, wide.m.y + 680);
+        await wait(480);
+        assert(!ext.pane && wide.clock.opacity === 255, 'Hover exit did not restore the clock');
+        for (const bar of [small, wide]) {
+            ext.open(bar, 'home', bar.clock);
+            await wait(330);
+            const pane = ext.pane;
+            const [x, y] = pane.actor.get_transformed_position();
+            await click(x + 20, y + 24);
+            assert(ext.pane === pane, 'Clicking inside the widget should keep it open');
+            // The taller Today panel now covers the center of the fixture window.
+            const outsideX = frame.x + 24;
+            assert(outsideX < x || outsideX >= x + pane.actor.width, 'Outside test point is over the panel');
+            await click(outsideX, frame.y + frame.height - 25);
+            assert(!ext.pane, 'Clicking a Wayland window should close the widget');
+        }
+        const other = ext.bars.find(bar => bar !== small && bar !== wide);
+        ext.open(wide, 'more', wide.more);
+        await wait(330);
+        await click(other.m.x + 190, other.m.y + other.m.height - 120);
+        assert(!ext.pane, 'Clicking the desktop on another display should close the widget');
+        if (!small.shown) {
+            await moveTo(small.m.x+small.m.width-140,small.m.y+1);
+            await wait(350);
+            assert(small.shown, 'Could not reveal the hidden bar on the small monitor');
+        }
+        ext.open(wide, 'more', wide.more);
+        await wait(330);
+        await clickActor(small.more);
+        assert(ext.pane?.bar === small && ext.pane.kind === 'more', 'A click on another widget should switch to it');
+        await clickActor(small.more);
+        assert(!ext.pane, 'Clicking the opener again should close an ordinary widget');
+        ext.open(wide, 'launcher', wide.launcher);
+        await wait(330);
+        await clickActor(wide.launcher);
+        assert(!ext.pane, 'Clicking the opener again should close the modal launcher');
+        ext.native(wide, 'quickSettings', wide.quick);
+        await wait(330);
+        assert(ext.nativeMenu?.menu.isOpen, 'Quick settings should open after dismissing the launcher');
+        await click(other.m.x + 190, other.m.y + other.m.height - 120);
+        assert(!ext.nativeMenu, 'Clicking outside quick settings should close it');
+        console.log('LUMA outside clicks OK');
+        const maximizeArgs = typeof w.set_maximize_flags === 'function' ? [] : [Meta.MaximizeFlags.BOTH];
+        w.maximize(...maximizeArgs);
+        await wait(650);
+        assert(!small.shown && wide.shown,'Independent hide');
+        ext.settings.set_boolean('auto-hide',false);
+        await wait(450);
+        assert(small.shown,'Disabling window overlap hiding should reveal the bar');
+        ext.settings.reset('auto-hide');
+        w.unmaximize(...maximizeArgs);
+        await wait(430);
+        w.make_fullscreen();
+        await until(()=>small.m.inFullscreen && !small.shown);
+        assert(small.m.inFullscreen && !small.shown,'Fullscreen app must initially cover the bar');
+        for (const offset of [280,480]) {
+            const x = small.m.x+offset;
+            await moveTo(x,small.m.y);
+            await wait(800);
+            assert(small.shown && small.root.mapped && small.root.opacity===255,
+                'The exposed bar must stay up while the pointer rests on the edge');
+            await moveTo(x,small.y+small.h/2);
+            await wait(550);
+            assert(small.shown,'Moving from the edge over a pill dismissed the bar');
+            await moveTo(x,small.m.y+260);
+            await wait(800);
+            assert(!small.shown && !small.root.visible,'Bar did not hide after leaving fullscreen controls');
+        }
+        w.unmake_fullscreen();
+        await wait(480);
+        console.log('LUMA repeated fullscreen reveal and dismissal OK');
+        console.log('LUMA placement and hide OK, new window support '+app.can_open_new_window());
+        ext.activate(app,wide.m.index);
+        await until(()=>app.get_windows().some(v=>v.get_monitor()===wide.m.index));
+        assert(app.get_windows().length===2 && w.get_monitor()===small.m.index &&
+            app.get_windows().some(v=>v.get_monitor()===wide.m.index),'New window on other display');
+        ext.open(small,'preview',small.more,small.groups.find(g=>g.app===app));
+        await wait(340);
+        await snap(small.m,'windows',342);
+        ext.close(true);
+        ext.open(wide,'switcher',wide.clock,false);
+        await wait(360);
+        const switcher = ext.pane;
+        assert(switcher.actor.y === wide.y+wide.h+5*wide.scale,'Switcher belongs under the display bar');
+        assert(switcher.switchQuery.text==='Type to find a window','Switcher search prompt');
+        assert(switcher.list.get_n_children()===2 && labels(switcher.list).includes('Luma Fixture'),
+            'Switcher shows named window cards');
+        const tile = switcher.list.get_first_child();
+        const thumb = tile.first_child.child.first_child;
+        assert(thumb.width === tile.width - 8*wide.scale && thumb.height === 116*wide.scale,
+            'Alt+Tab preview should fill the card with a four-pixel inset');
+        assert(switcher.list.get_child_at_index(1).x - tile.x - tile.width === 2*wide.scale,
+            'Alt+Tab card spacing changed');
+        const number = tile.get_child_at_index(1);
+        const dismiss = tile.get_last_child();
+        assert(number.x < tile.width/4 && dismiss.x > tile.width/2 &&
+            number.y < tile.height/4 && dismiss.y < tile.height/4,'Window controls sit in the preview corners');
+        const highlight = switcher.selection;
+        const selectionMatches = () => highlight.visible && sameBounds(
+            highlight.get_transformed_position(),switcher.selectedWindow.get_transformed_position());
+        assert(selectionMatches(),'Initial switcher selection is misaligned');
+        switcher.move(-1);
+        assert(highlight.get_transition('translation-x'),'Switcher selection did not animate');
+        switcher.move(1);
+        await wait(190);
+        assert(selectionMatches(),'Interrupted selection did not settle on its preview');
+        await snap(wide.m,'switcher-highlight',Math.ceil(switcher.actor.y-wide.m.y+switcher.actor.height+28));
+        const key = symbol=>({type:()=>Clutter.EventType.KEY_PRESS,get_key_symbol:()=>symbol});
+        ext.pane.query='';
+        ext.pane.capture(key(Clutter.KEY_l));
+        assert(ext.pane.query==='l' && ext.pane.switchQuery.text==='l' && ext.pane.results.length===2,'Type to filter');
+        ext.pane.capture(key(Clutter.KEY_Escape));
+        assert(!ext.pane,'Escape');
+        ext.open(small,'switcher',small.clock,false);
+        await wait(320);
+        assert(ext.pane.actor.y===small.y+small.h+5*small.scale,'Switcher follows the compact display bar');
+        ext.pane.capture({type:()=>Clutter.EventType.KEY_RELEASE,get_key_symbol:()=>Clutter.KEY_Alt_L});
+        assert(!ext.pane,'Selection');
+        const win = app.get_windows().find(v=>v!==w);
+        win.move_to_monitor(small.m.index);
+        await wait(490);
+        assert(wide.groups.length===10 && small.groups.find(g=>g.app===app)?.windows.length===2,'Moved indicator');
+        win.minimize();
+        await wait(380);
+        ext.open(small,'preview',small.more,small.groups.find(g=>g.app===app));
+        await wait(350);
+        win.delete(global.get_current_time());
+        await wait(520);
+        assert(!ext.pane,'Closed preview');
+        w.delete(global.get_current_time());
+        console.log('LUMA lifecycle and switcher OK');
+        await wait(460);
+        // The private compositor and session bus have no access to the desktop seat.
+        const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const keyEvent = (sym,state)=>keyboard.notify_keyval(GLib.get_monotonic_time(),sym,state);
+        const chord = async (modifier,key)=>{
+            keyEvent(modifier,Clutter.KeyState.PRESSED);
+            await wait(55);
+            keyEvent(key,Clutter.KeyState.PRESSED);
+            await wait(40);
+            keyEvent(key,Clutter.KeyState.RELEASED);
+            keyEvent(modifier,Clutter.KeyState.RELEASED);
+            await wait(400);
+        };
+        await chord(Clutter.KEY_Control_L,Clutter.KEY_F9);
+        assert(ext.pane?.kind==='history','History keybinding');
+        ext.close(true);
+        await chord(Clutter.KEY_Super_L,Clutter.KEY_slash);
+        assert(ext.pane?.kind==='launcher','Launcher keybinding');
+        ext.close(true);
+        const pins = ext.favorites.getFavorites().map(a=>a.get_id());
+        const settings = new Gio.Settings({schema_id:'org.gnome.shell'});
+        const order = pins.slice();
+        order[2] = app.get_id();
+        settings.set_strv('favorite-apps',order);
+        await wait(400);
+        await chord(Clutter.KEY_Super_L,Clutter.KEY_3);
+        await until(()=>app.get_windows().length===1);
+        assert(app.get_windows().length===1,'Numbered shortcut');
+        settings.set_strv('favorite-apps',pins);
+        keyEvent(Clutter.KEY_Alt_L,Clutter.KeyState.PRESSED);
+        await wait(60);
+        keyEvent(Clutter.KEY_Tab,Clutter.KeyState.PRESSED);
+        await wait(50);
+        keyEvent(Clutter.KEY_Tab,Clutter.KeyState.RELEASED);
+        await wait(250);
+        assert(ext.pane?.kind==='switcher','Alt Tab');
+        keyEvent(Clutter.KEY_l,Clutter.KeyState.PRESSED);
+        await wait(55);
+        keyEvent(Clutter.KEY_l,Clutter.KeyState.RELEASED);
+        await wait(150);
+        assert(ext.pane.query==='l','Alt Tab search query '+JSON.stringify(ext.pane.query));
+        keyEvent(Clutter.KEY_Alt_L,Clutter.KeyState.RELEASED);
+        await wait(420);
+        assert(!ext.pane && global.display.focus_window===app.get_windows()[0],'Alt release');
+        app.get_windows()[0].delete(global.get_current_time());
+        console.log('LUMA shortcuts OK');
+        await wait(420);
+        const oldFeed = ext.feed.child;
+        assert(oldFeed,'Reading process');
+        oldFeed.force_exit();
+        await wait(3700);
+        assert(ext.feed.ready && ext.feed.child!==oldFeed && Number.isFinite(ext.feed.get('cpu')),'Failed helper recovery');
+        console.log('LUMA recovery OK');
+        ext.open(small,'more',small.more);
+        await wait(210);
+        ext.rebuild();
+        await wait(400);
+        assert(!ext.pane && ext.bars.length===3,'Hotplug rebuild');
+        console.log('LUMA rebuild OK');
+        ext.settings.set_int('pill-width',110);
+        ext.settings.set_int('pill-height',48);
+        await wait(650);
+        for (const bar of ext.bars) {
+            bar.tray.show();
+            bar.ncount.text = '99+';
+            bar.ncount.show();
+            bar.headphoneIcon.show();
+            bar.temperature.text = '28°';
+        }
+        await wait(350);
+        for (const bar of ext.bars) {
+            assert(bar.weather.visible && bar.weather.mapped && bar.weather.width>0,
+                'Weather was displaced at maximum pill size');
+            assert(bar.right.x+bar.right.translation_x >= bar.clock.x+bar.clock.width,
+                'Weather overlapped the center clock');
+        }
+        ext.settings.set_boolean('show-weather',false);
+        ext.settings.set_boolean('show-cpu',false);
+        await wait(500);
+        assert(ext.bars.every(b=>!b.weather && !b.stats.cpu),'Widget settings did not apply');
+        ext.settings.reset('show-weather');
+        ext.settings.reset('show-cpu');
+        ext.settings.set_boolean('bottom-bar',true);
+        ext.settings.set_int('pill-width',100);
+        ext.settings.set_int('pill-height',42);
+        await wait(700);
+        const lower = ext.bars.find(bar=>bar.m.width===1366);
+        assert(lower.bottom && lower.clock.width === 166*lower.scale && lower.h === 42*lower.scale,
+            'Live pill dimensions');
+        ext.open(lower,'home',lower.clock);
+        await wait(400);
+        assert(ext.pane.actor.y + ext.pane.actor.height === lower.y+lower.h,
+            'The lower pill must expand upward');
+        ext.close(true);
+        ext.open(lower,'more',lower.more);
+        await wait(340);
+        assert(ext.pane.actor.y>=lower.m.y && ext.pane.actor.y+ext.pane.actor.height<lower.y,
+            'Bottom control center crossed a display edge');
+        ext.close(true);
+        for (const key of ['bottom-bar','pill-height','pill-width']) ext.settings.reset(key);
+        await wait(600);
+        const diode = new Gio.Settings({schema_id:'net.launchpad.Diodon.clipboard'});
+        assert(!diode.get_boolean('use-clipboard'),'Diodon pause');
+        ext.settings.set_boolean('clipboard-enabled',false);
+        await wait(820);
+        assert(!ext.history && !ext.historyBound && diode.get_boolean('use-clipboard'),'Resuming Diodon');
+        ext.settings.set_boolean('clipboard-enabled',true);
+        await wait(810);
+        assert(ext.history && ext.historyBound && !diode.get_boolean('use-clipboard'),'Pausing Diodon again');
+        assert(ext.history.entries.length===1 && ext.history.entries[0].text,'Only pinned text after unpin');
+        console.log('LUMA clipboard handback OK');
+        await wait(500);
+        assert(GLib.file_test(dir+'/state/luma/handover.json',GLib.FileTest.EXISTS),'Session handover');
+        Main.extensionManager.disableExtension('luma@athul.local');
+        await wait(3000);
+        assert(!ext.live && Main.layoutManager.panelBox.visible && !ext.bars.length,'Restore panel');
+        assert(!GLib.file_test(dir+'/state/luma/handover.json',GLib.FileTest.EXISTS),'Restore settings');
+        assert(Main.extensionManager.lookup('ubuntu-dock@ubuntu.com')?.state===1,'Dock restoration');
+        console.log('LUMA restoration OK');
+        GLib.file_set_contents(dir+'/done','passed');
+    } catch (err) {
+        console.error('LUMA probe '+err+' '+err.stack);
+        GLib.file_set_contents(dir+'/done','failed');
+    }
+}

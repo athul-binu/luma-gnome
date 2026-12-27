@@ -1,0 +1,119 @@
+# Luma for Ubuntu
+
+Luma replaces the panel and Ubuntu Dock with a floating bar on each display. It supports Ubuntu 26.04 with GNOME Shell 50 and Ubuntu 24.04 with GNOME Shell 46. Both targets use Wayland. The bars share favorites, the clipboard and one set of live readings. Window indicators and auto-hide decisions belong to each display.
+
+## Appearance and motion
+
+Open **More → Luma settings** to choose the top or bottom edge and adjust the bar on all monitors. The default clock is 156 × 38 px at 100% display scaling. Height ranges from 32 to 48 px. Width ranges from 90% to 110% of the original. Choose 42 px and 100% to restore the previous dimensions.
+
+- **Bar** controls overlap hiding, reveal and hide delays, hover actions and the opening blur. Fullscreen windows hide the bar until the pointer rests at the edge. The default reveal takes 85 ms to trigger. The bar stays visible over the pills and waits 450 ms after the pointer leaves before hiding.
+- **Widgets** controls weather, individual resource meters, Codex, music, the headphone name, the tray shortcut and clipboard history. Weather takes priority as space fills up. Luma tightens meter spacing and keeps overflow readings in More.
+- **Today** controls the weather city, up to six world clock time zones, notification previews, headphone alerts and the duration of message previews.
+
+Hover over the center clock to open Today. Click to pin it open. The panel expands from the selected edge and the groups on either side slide apart. A brief blur clears as the controls appear. GNOME’s reduced-motion setting skips the animation. The greeting uses your local time and Ubuntu profile name. Bar colors follow the wallpaper and the player picks up cover colors. The interface uses Bear Sans UI and Bear Sans UI Heading from the existing local font installation. [Watch the transition](previews/clock-morph.gif)
+
+## Weather, calendar and alerts
+
+- **Weather** shows Thiruvananthapuram by default. Click the forecast card for the next six hours, apparent temperature, rain probability and six more days. During playback use Weather beside Calendar and Alerts. More also opens Weather. Change the city or clear it in Luma settings. City searches and forecasts use [Open-Meteo](https://open-meteo.com/). One background worker shares results across displays for 30 minutes and retries failed requests after five minutes when needed.
+- **Calendar** shows events from GNOME’s enabled calendars. Select a date in This week, open the month with the expand button or Calendar, and use the arrows or Today to navigate. Link a calendar opens GNOME Online Accounts. To add a local one-hour event, enter a title and time such as `Dentist Friday 3pm` or `Lunch 12:30`. Press Enter or + to review the date and time, then confirm to save to Personal. A time without a weekday uses the selected date.
+- **Notifications** shows recent previews and opens the source when selected. Luma settings can hide message previews. Do Not Disturb and the lock screen suppress previews.
+- **System tray** opens from the chevron when Ubuntu AppIndicators has active apps, or from More. Select an app or its menu button to access its controls.
+
+Click the blue processor, pink graphics chip or violet memory module to open Activity. CPU shows a full-width history chart and logical CPU load. GPU shows NVIDIA utilization and video memory when available. RAM leads with used, available and total memory. Memory readings automatically use MB or GB. CPU and RAM process rows show exact values and a bar scaled to the highest reading in that list. Installed app icons appear when a process can be matched. Switch between the three from the tabs. The compact graphs show up to 13 samples and the detail graphs hold up to 40. A graph starts fresh when its metric has been hidden everywhere.
+
+During playback the center shows artwork, title, a moving playback indicator and the clock. The indicator pauses with the track, on hidden bars and when GNOME animations are off. The clock capsule expands into the panel and folds back into place. It can reverse direction mid-animation. With animations disabled, the panel opens and closes immediately. The expanded panel includes a larger cover, artist, playback progress when available, transport controls and world clocks. Playing Spotify takes priority over another playing source. When a player provides no artwork, a music icon takes its place. The player uses GNOME's MPRIS metadata. Timing is sampled when opening or changing the track or playback state, then estimated locally. Reopen the card to resynchronize after seeking.
+
+The helper loads local JPEG, PNG or WebP covers and recognized Spotify image IDs over HTTPS from i.scdn.co. It sends no credentials or song titles and follows no redirects. It caches up to three small covers in memory. Image downloads have a 4 MiB limit, and decoded covers are limited to 12 megapixels. The version 2 image features require system Python Pillow. No music is downloaded.
+
+## Sign-in and recovery
+
+After installation or an upgrade, save your work, sign out of Ubuntu and sign back in once. GNOME reads the updated extension compatibility information and code at sign-in. Use the following commands in Terminal.
+
+| Command | Result |
+| --- | --- |
+| `~/.local/bin/luma-desktop status` | Reports whether GNOME has discovered, enabled and activated Luma. |
+| `~/.local/bin/luma-desktop restore` | Disables Luma and restores previous integrations, keeping Luma files and pins. |
+| `~/.local/bin/luma-desktop enable` | Requests activation again. A fresh discovery requires a sign-in. |
+
+Before the first sign-in expect `enabled` to be true and `registered` and `active` to be false. Once loaded, expect all three flags and `handover` to be true. If the desktop does not respond, switch to a text console with **Ctrl + Alt + F3**, log in as the same user and run the restore command. Use the normal session bus for that user.
+
+## Everyday controls
+
+Click outside an open widget to dismiss it. Click another Luma control to switch widgets.
+
+| Action | How to use it |
+| --- | --- |
+| Reveal the bar | Rest the pointer at the selected edge. The bar overlays overlapping windows without resizing them. |
+| Launch or focus a pin | Click its icon or use **Super + 1** through **Super + 9**, then **Super + 0** for pin ten. Keyboard shortcuts follow the focused window, then the pointer if nothing has focus. |
+| Open another window | Middle-click an app that supports multiple windows. A normal click requests a local window when only remote windows exist. Single-window apps are focused in place. |
+| Manage an app | Hover over a running icon for previews. Right-click for window and pin controls. The chevron opens overflow. |
+| Search | Press **Super + /** for applications. Hold **Alt** and press **Tab** to open numbered window previews beneath the bar on the focused display. Type a window or app name to filter, or press **1–9** to select a numbered preview before typing. Release **Alt** to switch. Press **Escape** to cancel or **Delete** to close the selected window. |
+| Switch workspaces | Click or scroll the workspace indicator. Existing **Super + Page Up / Page Down** bindings remain unchanged. |
+| Clipboard | Press **Ctrl + F9**. Pick an item to copy it, then paste normally. A star saves or removes a pin. Pause stops capture. Clear recent keeps pins. |
+| Clock and music | Hover or click the center capsule for playback controls, date, calendar, notifications and world clocks. The expanded panel draws a slow gradient from the cover colors behind the player and widgets. The gradient settles when paused or when GNOME animations are disabled. |
+| System | Scroll over the rightmost controls for volume. Click for native Wi-Fi, Bluetooth, audio, battery and power controls. Open **More** for sound, microphone, brightness, screenshots, storage, IP and other readings. |
+| Activity | Click CPU, GPU or RAM for the metric's detail view. CPU process percentages are relative to one logical CPU. GPU reports the first NVIDIA GPU. |
+| Codex | The outer blue ring and percentage show usage for the first quota window. A lighter inner ring shows usage for the second window when available. Click the pill for remaining quota and local reset times. |
+| Bluetooth headphones | Connecting headphones expands the center pill on the focused display for 5.5 seconds. Click to dismiss early. The card respects Do Not Disturb, full-screen apps and reduced motion. |
+| WhatsApp | Choose Personal or Business to focus its existing window or open it. Recognized account notifications briefly show the account in the center pill on the focused display when its bar is visible. Click the alert to switch to that account. Luma follows Do Not Disturb. If a configured launcher is missing, Luma uses Chrome profiles `Default` and `Profile 1` respectively. |
+
+## Privacy and recovery
+
+Luma listens for BlueZ connection events and shows the device name and available battery readings. For paired earbuds it tries the Fast Pair battery stream, then the OnePlus, OPPO or realme battery query when the device advertises the corresponding service. The helper closes the link after this brief read. The card can show a single BlueZ percentage or just the connection state when individual levels are unavailable. Closed cases often omit their reading. [QuickBuds protocol reference](https://github.com/spizganed/QuickBuds/blob/main/docs/OPPO-PROTOCOL.md)
+
+Luma stores up to 15 recent text or image items in memory, subject to a 40 MiB total recent-item budget and 12 MiB per item. It supports PNG, JPEG and WebP. Explicit pins are local, **unencrypted** user-only files under `~/.local/share/luma/pins/`. Avoid pinning passwords. Apps can mark clipboard content sensitive, but some apps omit those hints. The clipboard widget ignores marked sensitive types. Unpinned entries disappear when the extension unloads, including when GNOME unloads extensions during locking.
+
+Luma records its changes under `~/.local/state/luma/`. While active it suppresses enabled conflicting panel, dock, workspace, Spotify and clipboard extensions. It pauses Diodon collection through its settings. It leaves both previous histories in place. A user-level login check restores the recorded settings if Luma fails to load. The original managers retain their own persistence policies when restored.
+
+To return only clipboard management to your previous tools, run the following. Change `false` to `true` to resume Luma history.
+
+```sh
+schemas="$HOME/.local/share/gnome-shell/extensions/luma@athul.local/schemas"
+gsettings --schemadir "$schemas" set org.gnome.shell.extensions.luma clipboard-enabled false
+```
+
+To change the Business profile or world clocks, use the same schema directory. Reopen the appropriate panel after changing a setting.
+
+```sh
+gsettings --schemadir "$schemas" set org.gnome.shell.extensions.luma whatsapp-business-profile 'Profile 1'
+gsettings --schemadir "$schemas" set org.gnome.shell.extensions.luma cities "['Asia/Kolkata','Europe/London','America/New_York','Asia/Tokyo']"
+```
+
+The helper uses the Codex CLI app server to request account rate limits using the profile configured during installation. It does not open chat logs or credential files itself. The CLI may contact the account service. A successful limit reading is reused for five minutes. No polling runs for metrics hidden everywhere. On resume, CPU starts with two new samples. The helper reads local network addresses for More and collects process names when the CPU or RAM detail is visible.
+
+## Build and tests
+
+Run these from the Luma directory. The installer targets the signed-in user. It checks the Shell version and refuses to replace an unrelated extension. No administrator installation is required.
+
+```sh
+npm test
+bash tests/isolated.sh
+LUMA_STRESS=1 bash tests/isolated.sh
+env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py
+```
+
+The test session uses a private home directory, bus, settings, clipboard and three virtual monitors. It launches a GTK fixture and sends input only to the isolated compositor. It prints a private temporary directory containing logs and screenshots. Treat those recordings as local diagnostic data because some panels display network addresses. The test probe is excluded from installation. The stress mode repeats the open, interrupted close, reopen and close sequence 30 times per display.
+
+GNOME Shell 46 or 50, GJS, GLib tools, and system Python with PyGObject, dbus-python, Pillow and psutil are needed. The test harness also uses GTK 3, Node.js, Diodon schemas and Ubuntu Dock. Optional integrations include ddcutil, NVIDIA NVML, Chrome, Spotify, GNOME Clocks and Codex.
+
+See [verification notes](VERIFICATION.md) for test coverage and remaining physical-device checks.
+
+## Screenshots
+
+[Today](previews/home-demo.png) · [Weather](previews/weather-demo.png) · [Calendar](previews/calendar-demo.png) · [Bottom edge](previews/bottom-demo.png) · [Tray](previews/tray-demo.png) · [Alerts](previews/alerts-demo.png)
+
+[Earbud connection animation](previews/headset.gif) · [Codex usage pill](previews/codex-pill.png)
+
+Captured from a private GNOME session with temporary favorites, sample Codex and media data and Ubuntu's installed wallpapers. The player shows a local sample image in the cover slot. The activity panel displays a test network address and system readings from the test run.
+
+![All three system meters and the music capsule](previews/playing.png)
+
+![Music and world clocks on the 1366-pixel display](previews/media.png)
+
+[Light wallpaper](previews/light.png) · [Activity](previews/stats.png) · [Wide bar](previews/wide.png) · [Compact bar](previews/small.png) · [Local window previews](previews/windows.png) · [Launcher](previews/launcher.png) · [Clipboard](previews/history.png) · [Sample Codex usage](previews/codex-sample.png)
+
+[Visual review and design choices](VISUAL-REVIEW.md)
+
+The Codex usage widget uses an unchanged copy of the [original Codex app icon](https://github.com/backnotprop/orchestrator/blob/main/assets/providers/codex-icon-light.png) to identify the service.
+
+The WhatsApp shortcuts and alert pill use the [WhatsApp Web favicon](https://web.whatsapp.com/favicon.ico) to identify the service.
