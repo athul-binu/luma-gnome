@@ -14,10 +14,13 @@ import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 import {Bar,barInset} from './bar.js';
 import {soundOutputs} from './audio.js';
 import {HeadsetCard} from './headset.js';
+import {NotificationPills} from './notifications.js';
 import {History} from './history.js';
 import {Pane} from './pane.js';
 import {activation, demand, meterLayout, quotaKeys} from './model.js';
 import {after, cancel, connect, dispose, Feed, launch} from './support.js';
+
+const WIDGET_CACHE_LIMIT = 3;
 
 const NORMAL = Shell.ActionMode.NORMAL;
 const BOTH = NORMAL | Shell.ActionMode.OVERVIEW;
@@ -37,12 +40,14 @@ export default class Luma extends Extension {
         this.requests = new Map();
         this.pending = new Map();
         this.retired = new Set();
+        this.widgetCache = new Map();
         this.whatsappLaunches = new Map();
         this.settings = this.getSettings();
         this.favorites = AppFavorites.getAppFavorites();
         this.tracker = Shell.WindowTracker.get_default();
         this.interface = new Gio.Settings({schema_id:'org.gnome.desktop.interface'});
         this.notifications = new Gio.Settings({schema_id:'org.gnome.desktop.notifications'});
+        this.notices = new NotificationPills(this);
         this.mixer = Volume.getMixerControl();
         this.scale = St.ThemeContext.get_for_stage(global.stage);
         try {
@@ -117,9 +122,12 @@ export default class Luma extends Extension {
                 this.pane?.artworkBackdrop?.syncMotion();
             };
             const clearAlerts = () => {
+                this.notices.clear();
                 this.headset?.close(true);
-                this.bars.forEach(bar => { if (bar.alert) bar.showAlert(null); });
             };
+            listen(global.display,'in-fullscreen-changed',()=>{
+                if (this.notices.active?.bar.m.inFullscreen) this.notices.clear();
+            });
             listen(St.Settings.get(), 'notify::enable-animations', updatePlayback);
             listen(this.notifications, 'changed::show-banners', ()=>{
                 clearAlerts();
@@ -133,7 +141,7 @@ export default class Luma extends Extension {
                 if (Main.sessionMode.isLocked) {
                     clearAlerts();
                     this.close(true);
-                    this.discardHome();
+                    this.discardWidgets();
                 }
                 updatePlayback();
             });
@@ -150,8 +158,14 @@ export default class Luma extends Extension {
             });
             listen(this.interface, 'changed::clock-format', () => this.time());
             listen(Main.messageTray, 'source-added', () => this.watchSources());
-            listen(Main.messageTray, 'source-removed', () => this.watchSources());
-            listen(Main.messageTray, 'queue-changed', () => this.status());
+            listen(Main.messageTray, 'source-removed', (_tray,source) => {
+                this.notices.remove(source);
+                this.watchSources();
+            });
+            listen(Main.messageTray, 'queue-changed', () => {
+                this.notices.route();
+                this.status();
+            });
             this.wired = null;
             const watchVolume = () => {
                 dispose(this.audio);
@@ -225,11 +239,9 @@ export default class Luma extends Extension {
             this.exportDiagnostics();
             const banner = Main.messageTray._bannerBin;
             if (banner) {
-                const alignment = Main.messageTray.bannerAlignment;
                 const offset = banner.translation_y;
                 const moveBanner = ()=>{
                     const top = !this.settings.get_boolean('bottom-bar');
-                    Main.messageTray.bannerAlignment = top ? Clutter.ActorAlign.END : alignment;
                     banner.translation_y = offset + (top ? (this.settings.get_int('pill-height')+barInset+6)*this.scale.scale_factor : 0);
                 };
                 moveBanner();
@@ -237,7 +249,6 @@ export default class Luma extends Extension {
                 listen(this.settings,'changed::pill-height',moveBanner);
                 listen(this.scale,'notify::scale-factor',moveBanner);
                 this.cleanup.push(()=>{
-                    Main.messageTray.bannerAlignment = alignment;
                     banner.translation_y = offset;
                 });
             }
@@ -433,7 +444,7 @@ export default class Luma extends Extension {
 
     rebuild() {
         this.close(true);
-        this.discardHome();
+        this.discardWidgets();
         for (const request of this.requests.values()) cancel(request.expiry);
         this.requests.clear();
         for (const bar of this.bars) bar.destroy();
@@ -524,13 +535,9 @@ export default class Luma extends Extension {
     watchSources() {
         dispose(this.sources);
         for (const src of Main.messageTray.getSources()) {
-            connect(src,'notification-added',(_src, notification) => {
-                this.notificationAdded(src,notification);
-                this.status();
-            },this.sources);
+            connect(src,'notification-added',()=>this.status(),this.sources);
             connect(src,'notification-removed',(_source,notice)=>{
-                for (const bar of this.bars)
-                    if (bar.preview?.notification === notice) bar.showAlert(null);
+                this.notices.remove(src,notice);
                 this.status();
             },this.sources);
             connect(src,'notify::count',()=>this.status(),this.sources);
@@ -562,24 +569,9 @@ export default class Luma extends Extension {
         if (!bar || bar.m.inFullscreen || bar.clock.pressed || this.pane || this.nativeMenu ||
             Main.overview.visible || Main.sessionMode.isLocked || Main.messageTray._bannerBlocked ||
             !this.notifications.get_boolean('show-banners')) return;
+        this.notices.clear();
         this.headset?.close(true);
-        if (bar.alert) bar.showAlert(null);
         this.headset = new HeadsetCard(bar, device);
-    }
-
-    notificationAdded(source, notification) {
-        const title = source.title?.trim().toLowerCase();
-        const account = title === 'whatsapp personal' ? 'personal' :
-            title === 'whatsapp business' ? 'business' : null;
-        if (this.headset || notification.acknowledged || source.policy?.showBanners === false ||
-            !this.notifications.get_boolean('show-banners') || Main.sessionMode.isLocked ||
-            Main.overview.visible || Main.messageTray._bannerBlocked || this.pane || this.nativeMenu) return;
-        const bar = this.target();
-        if (!bar?.shown || bar.clock.pressed) return;
-        if (!account && !this.settings.get_boolean('notification-previews')) return;
-        for (const other of this.bars) if (other !== bar && other.alert) other.showAlert(null);
-        if (account) bar.showAlert(account);
-        else bar.showAlert('notification',this.notice(source,notification));
     }
 
     notice(source, notification) {
@@ -599,7 +591,6 @@ export default class Luma extends Extension {
 
     activateNotice(item) {
         this.close(true);
-        for (const bar of this.bars) if (bar.preview) bar.showAlert(null);
         if (item.source.notifications.includes(item.notification)) item.notification.activate();
     }
 
@@ -644,7 +635,6 @@ export default class Luma extends Extension {
 
     openWhatsApp(key) {
         this.close();
-        for (const bar of this.bars) if (bar.alert) bar.showAlert(null);
         const shortcut = Gio.DesktopAppInfo.new('vicinae-whatsapp-'+key+'.desktop');
         const delegate = shortcut?.get_commandline()?.match(/gtk-launch\s+([\w.-]+)/)?.[1]
             .replace(/\.desktop$/,'');
@@ -732,14 +722,78 @@ export default class Luma extends Extension {
             demand(this.bars, this.pane?.kind, this.pane?.metric));
     }
 
-    discardHome() {
-        this.homeTimer=cancel(this.homeTimer);
-        this.cachedHome?.finish(true);
-        this.cachedHome=null;
+    cancelPrewarm(anchor) {
+        if (!this.prewarm || (anchor && this.prewarm.anchor!==anchor)) return;
+        cancel(this.prewarm.timer);
+        this.prewarm = null;
+    }
+
+    schedulePrewarm(bar,kind,anchor,detail) {
+        this.cancelPrewarm();
+        const needed = () => {
+            const cached = this.widgetCache.get(kind);
+            return !cached || (cached.prewarmed && !cached.canReuse(bar,anchor,detail));
+        };
+        const eligible = () => this.live && !bar.dead && bar.shown && anchor.mapped &&
+            anchor.hover && !anchor.pressed && !Main.overview.visible && !Main.sessionMode.isLocked &&
+            !this.pane && !this.retired.size && !this.nativeMenu && !this.headset && !this.notices.active &&
+            needed();
+        if (!eligible()) return;
+        // Give input and redraws priority. A click before the dwell ends
+        // cancels the timeout and follows the normal immediate open path.
+        const timer = GLib.timeout_add(GLib.PRIORITY_LOW,65,()=>{
+            this.prewarm = null;
+            if (!eligible()) return GLib.SOURCE_REMOVE;
+            // Never evict a panel the user actually opened for a prediction.
+            this.discardPrediction();
+            if (this.widgetCache.size>=WIDGET_CACHE_LIMIT) return GLib.SOURCE_REMOVE;
+            let pane;
+            try {
+                pane = new Pane(this,bar,kind,anchor,detail,false);
+                pane.prepare();
+                this.cacheWidget(pane);
+            } catch (error) {
+                pane?.finish(true);
+                console.error(error);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+        this.prewarm = {anchor,timer};
+    }
+
+    discardPrediction() {
+        for (const cached of this.widgetCache.values())
+            if (cached.prewarmed) this.takeWidget(cached.kind).finish(true);
+    }
+
+    discardWidgets() {
+        this.cancelPrewarm();
+        for (const kind of this.widgetCache.keys()) this.takeWidget(kind).finish(true);
+    }
+
+    takeWidget(kind) {
+        const pane = this.widgetCache.get(kind);
+        if (pane) {
+            this.widgetCache.delete(kind);
+            pane.expiry = cancel(pane.expiry);
+        }
+        return pane;
+    }
+
+    cacheWidget(pane) {
+        const {kind} = pane;
+        this.takeWidget(kind)?.finish(true);
+        // Keep at most three recently used panel trees across all displays.
+        if (this.widgetCache.size >= WIDGET_CACHE_LIMIT)
+            this.takeWidget(this.widgetCache.keys().next().value).finish(true);
+        this.widgetCache.set(kind,pane);
+        pane.expiry = after(pane.prewarmed ? 4000 : 12000,()=>{
+            pane.expiry = 0;
+            this.takeWidget(kind)?.finish(true);
+        });
     }
 
     open(bar, kind, anchor, detail = null, hover = false) {
-        if (bar.alert) bar.showAlert(null);
         if (this.pane?.kind === kind && this.pane.anchor === anchor) {
             if (this.pane.hover && !hover) this.pane.pin();
             else if (!hover) this.close();
@@ -753,14 +807,14 @@ export default class Luma extends Extension {
         }
         this.close(true);
         bar.show(true);
-        let pane;
-        if (kind==='home' && this.cachedHome && this.cachedHome.scale===bar.scale &&
-            this.cachedHome.cities.join()===this.settings.get_strv('cities').slice(0,6).join()) {
-            pane=this.cachedHome;
-            this.homeTimer=cancel(this.homeTimer);
-            this.cachedHome=null;
-            Object.assign(pane,{bar,anchor,detail,hover});
-        } else pane=new Pane(this, bar, kind, anchor, detail, hover);
+        let pane = this.takeWidget(kind);
+        this.discardPrediction();
+        if (pane && !pane.canReuse(bar,anchor,detail)) {
+            pane.finish(true);
+            pane = null;
+        }
+        if (pane) pane.reuse(bar,anchor,detail,hover);
+        else pane=new Pane(this, bar, kind, anchor, detail, hover);
         this.pane = pane;
         try {
             this.monitoring();
@@ -797,6 +851,8 @@ export default class Luma extends Extension {
     }
 
     close(instant = false) {
+        this.cancelPrewarm();
+        this.notices?.clear();
         this.headset?.close(true);
         this.nativeMenu?.menu.close(false);
         const pane = this.pane;
@@ -819,7 +875,7 @@ export default class Luma extends Extension {
     disable(reloading = false) {
         this.live = false;
         this.close(true);
-        this.discardHome();
+        this.discardWidgets();
         for (const name of ['queued','minute','mediaTimer','takeover','resizeTimer','trayTimer','wiredTimer']) this[name] = cancel(this[name]);
         for (const timer of this.whatsappLaunches.values()) cancel(timer);
         this.whatsappLaunches.clear();

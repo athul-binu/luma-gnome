@@ -52,10 +52,44 @@ export async function probe(ext) {
         const small = ext.bars.find(b=>b.m.width===1366);
         const wide = ext.bars.find(b=>b.m.width===1920);
         if (!wide || !small) throw Error('missing display');
-        small.quick.emit('clicked',1);
-        await wait(400);
+        {
+            const device = Clutter.get_default_backend().get_default_seat();
+            const away = ()=>device.warp_pointer(small.m.x+300,small.m.y+420);
+            const point = node=>{
+                const [x,y]=node.get_transformed_position();
+                device.warp_pointer(Math.round(x+node.width/2),Math.round(y+node.height/2));
+            };
+            away();
+            await wait(110);
+            assert(!ext.widgetCache.size && !ext.prewarm,'Startup prepared a widget');
+            const focus = global.stage.get_key_focus();
+            point(small.weather);
+            await wait(25);
+            assert(ext.prewarm?.anchor===small.weather,'Missing weather dwell');
+            away();
+            await wait(110);
+            assert(!ext.prewarm && !ext.widgetCache.size,'Passing over the bar built a panel');
+            point(small.quick);
+            await until(()=>ext.widgetCache.get('flow')?.built);
+            const warm = ext.widgetCache.get('flow');
+            assert(warm?.prewarmed && warm.dead && !warm.motion.surface.visible &&
+                !warm.actor.opacity && !warm.grab && !warm.dismissGrab && !warm.motion.timeline &&
+                !ext.pane && global.stage.get_key_focus()===focus,'Preparation affected the desktop');
+            const mouse = device.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            mouse.notify_button(GLib.get_monotonic_time(),1,Clutter.ButtonState.PRESSED);
+            await wait(35);
+            mouse.notify_button(GLib.get_monotonic_time(),1,Clutter.ButtonState.RELEASED);
+            await wait(45);
+            assert(ext.pane===warm && !warm.prewarmed && !warm.layoutTimer && !warm.pendingRows &&
+                !ext.widgetCache.has('flow'),'Click failed to use the prepared Flow panel');
+            away();
+        }
+        assert(ext.pane.motion && ext.pane.sidePill===small.quick.get_parent(),'Flow should expand from the status island');
+        await settled(ext.pane.motion.timeline);
+        await wait(100);
         const flow = ext.pane?.controls;
         assert(flow?.page==='main' && !ext.nativeMenu,'Quick settings should open Flow');
+        assert(ext.pane.actor.y===small.y && ext.pane.sidePill.opacity===0,'Flow left a second pill');
         assert(ext.pane.actor.width===394*small.scale && ext.pane.actor.y+ext.pane.actor.height <
             small.m.y+small.m.height,'Flow exceeds the small monitor');
         assert(['Wi-Fi','Bluetooth','Wired','Tether','Power mode','More'].every(s=>labels(flow.host).includes(s)),
@@ -66,6 +100,13 @@ export async function probe(ext) {
             assert(flow.page===page && flow.host.get_n_children()>1,'Empty Flow page '+page);
             flow.back();
         }
+        ext.close(true);
+        const parkedFlow = ext.widgetCache.get('flow');
+        assert(parkedFlow?.controls===flow && !parkedFlow.actor.mapped,'Flow was not parked after dismissal');
+        wide.quick.emit('clicked',1);
+        await settled(ext.pane.motion.timeline);
+        assert(ext.pane===parkedFlow && ext.pane.sidePill===wide.quick.get_parent() &&
+            !ext.pane.sidePill.opacity && small.quick.get_parent().opacity===255,'Flow reopened at the wrong pill');
         ext.close(true);
         // Allow the popup grab and the bar's delayed pointer check to settle.
         await wait(600);
@@ -147,16 +188,44 @@ export async function probe(ext) {
         await snap({x:Math.round(pillX)-8,y:Math.round(pillY)-8,
             width:wide.ai.width+16,height:wide.ai.height+16},'ai-usage');
         wide.ai.emit('clicked',1);
-        await wait(320);
+        assert(sameBounds(ext.pane.motion.snapshot().bounds,[pillX,pillY,wide.ai.width,wide.h]),'AI panel did not start at the usage pill');
+        await settled(ext.pane.motion.timeline);
         const usagePanel = ext.pane.actor;
+        assert(wide.ai.opacity===0 && usagePanel.y===wide.y,'Usage panel detached from pill');
         assert(ext.pane.anchor===wide.ai && ['Opus','Plus','42','39'].every(s=>labels(usagePanel).includes(s)),
             'Both providers should be visible together');
         await snap({x:usagePanel.x-12,y:wide.m.y,width:usagePanel.width+24,height:usagePanel.height+72},
             'ai-limits',usagePanel.height+72);
         ext.close(true);
+        for (const node of [wide.stats.cpu,wide.stats.gpu,wide.stats.ram,wide.weather,wide.sound]) {
+            const [x,y] = node.get_transformed_position();
+            if (node===wide.stats.cpu) {
+                const device = Clutter.get_default_backend().get_default_seat();
+                const keys = ext.feed.keys.join();
+                device.warp_pointer(Math.round(x+node.width/2),Math.round(y+node.height/2));
+                await until(()=>ext.widgetCache.get('stats')?.built);
+                const prepared = ext.widgetCache.get('stats');
+                assert(prepared?.prewarmed && !prepared.appIcons && ext.feed.keys.join()===keys,
+                    'CPU preparation started new monitoring or enumerated applications');
+                device.warp_pointer(wide.m.x+300,wide.m.y+420);
+            }
+            node.emit('clicked',1);
+            const moving = ext.pane.motion;
+            assert(moving && sameBounds(moving.snapshot().bounds,[x,y,node.width,node.height]),
+                'Widget failed to expand from its own pill');
+            await settled(moving.timeline);
+            assert(node.opacity===0 && ext.pane.actor.y===wide.y,'Detached side widget');
+            ext.close();
+            await settled(moving.timeline);
+            assert(node.opacity===255 && [...wide.left.get_children(),...wide.right.get_children()]
+                .every(a=>a.opacity===255 && !a.translation_x && !a.has_clip),'Unrestored neighboring pill');
+        }
         // The panel close schedules a window sync and delayed pointer check.
         // Let them finish before forcing all bars hidden for the demand test.
         await until(()=>!ext.queued && !wide.hideTimer);
+        assert(ext.widgetCache.size<=3,'Widget cache grew past its limit');
+        assert([...ext.widgetCache.values()].every(item=>item.dead && !item.actor.mapped &&
+            !item.motion.timeline && !item.motion.surface.visible),'Hidden widget is still animating');
         if (savedUsage) ext.feed.readings.set('codex',savedUsage);
         else ext.feed.readings.delete('codex');
         wide.refresh('codex');
@@ -365,9 +434,11 @@ export async function probe(ext) {
         assert(ext.feed.get('palette')?.length===3,'Missing wallpaper colors');
         const business = new MessageTray.Source({title:'WhatsApp Business'});
         const personal = new MessageTray.Source({title:'WhatsApp Personal'});
-        const notice = source => source.addNotification(new MessageTray.Notification({
-            source,title:'Sample sender',body:'Sample message',
-        }));
+        const notice = (source,overrides={}) => {
+            const notification = new MessageTray.Notification({source,title:'Sample sender',body:'Sample message',...overrides});
+            source.addNotification(notification);
+            return notification;
+        };
         const destination = ext.target;
         const openWhatsApp = ext.openWhatsApp;
         const banners = ext.notifications.get_boolean('show-banners');
@@ -376,12 +447,76 @@ export async function probe(ext) {
             ext.notifications.set_boolean('show-banners',true);
             const messages = new MessageTray.Source({title:'Messages'});
             Main.messageTray.add(messages);
+            const first = notice(messages,{title:'Design review',body:'Starts in 10 minutes · Meeting room 3',iconName:'x-office-calendar-symbolic'});
+            const alert = ext.notices.active;
+            assert(alert?.bar===small && alert.motion.timeline && wide.clock.opacity===255,
+                'Incoming notification did not expand the focused clock');
+            assert(first.acknowledged && !Main.messageTray._banner && !Main.messageTray.queueCount,
+                'A second notification banner was displayed');
+            await settled(alert.motion.timeline);
+            assert(!small.clock.opacity,'Clock remained visible behind notification');
+            assert(alert.actor.y===small.y && labels(alert.actor).includes('Design review') &&
+                labels(alert.actor).includes('Starts in 10 minutes · Meeting room 3'),'Missing notification content');
+            await snap({x:alert.actor.x-36,y:small.m.y,width:alert.actor.width+72,height:140},'notification',140);
+            const second = notice(messages);
+            assert(ext.notices.pending.length===1,'Burst was not queued');
+            alert.dismiss.emit('clicked',1);
+            const collapse = alert.motion.timeline;
+            let crossfade = false;
+            collapse.connect('new-frame',()=>{
+                if (small.clock.opacity>0 && small.clock.opacity<255 && alert.actor.opacity>0) crossfade=true;
+            });
+            await settled(collapse);
+            assert(crossfade,'Clock and notification did not crossfade');
+            await settled(ext.notices.active?.motion.timeline);
+            assert(ext.notices.active?.item.notification===second && ext.recentNotices().some(i=>i.notification===first),
+                'Hiding the preview should keep the notification in history');
+            let activated=0;
+            second.connect('activated',()=>activated++);
+            ext.notices.active.open.emit('clicked',1);
+            assert(activated===1 && !ext.notices.active && small.clock.opacity===255,'Incorrect notification activation');
+            const withdrawn = notice(messages);
+            withdrawn.destroy();
+            assert(!ext.notices.active && small.clock.opacity===255,'Withdrawn notification stayed visible');
+            ext.player=()=>null;
+            ext.time();
+            await wait(330);
             notice(messages);
-            assert(small.preview?.body==='Sample message','Incoming notification preview');
+            const changing = ext.notices.active;
+            await settled(changing.motion.timeline);
+            changing.close();
+            const widths = [];
+            let switched = false;
+            const transition = changing.motion.timeline;
+            transition.connect('new-frame',()=>{
+                widths.push(changing.motion.surface.width);
+                if (!switched && transition.get_progress()>=.4) {
+                    switched = true;
+                    ext.player=realPlayer;
+                    ext.time();
+                }
+            });
+            await settled(transition);
+            assert(switched && widths.every((w,i)=>!i || w<=widths[i-1]) && !small.clockMotion &&
+                small.playing && small.clock.opacity===255,'Switching to music reversed the closing pill');
+            const actionNotice = new MessageTray.Notification({source:messages,title:'Calendar',body:'A meeting is starting'});
+            actionNotice.addAction('Snooze',()=>activated++);
+            messages.addNotification(actionNotice);
+            ext.notices.active.actor.last_child.first_child.emit('clicked',1);
+            assert(activated===2 && !ext.notices.active,'Banner action did not run');
+            notice(messages);
             ext.settings.set_boolean('notification-previews',false);
-            assert(!small.preview && !ext.recentNotices().length,'Disabled preview still visible');
+            assert(!ext.notices.active && !ext.recentNotices().length,'Disabled preview still visible');
             ext.settings.set_boolean('notification-previews',true);
+            St.Settings.get().inhibit_animations();
+            try {
+                notice(messages);
+                assert(ext.notices.active && !ext.notices.active.motion.timeline,'Reduced motion preview');
+                ext.notices.active.close();
+                assert(!ext.notices.active && small.clock.opacity===255,'Reduced motion restore');
+            } finally { St.Settings.get().uninhibit_animations(); }
             messages.destroy();
+            console.log('LUMA notification expansion, actions, queue and privacy OK');
             const jack = {wired:{id:'wired:50',name:'Wired IEM',connection:'3.5 mm jack'}};
             const previousWired = ext.wired;
             ext.wired = null;
@@ -401,7 +536,7 @@ export async function probe(ext) {
             const buds = {event:'connect',id:1,name:'OnePlus Buds 4'};
             ext.headsetNotice(buds);
             const card = ext.headset;
-            assert(card?.bar === small && small.clock.opacity === 0, 'Headset should replace the focused capsule');
+            assert(card?.bar === small && card.motion.timeline, 'Headset should expand the focused capsule');
             ext.headsetNotice({event:'levels',id:1,battery:73});
             assert(labels(card.actor).includes('73%'), 'BlueZ battery missing');
             ext.headsetNotice({event:'levels',id:1,left:80,right:70,case:40});
@@ -409,7 +544,7 @@ export async function probe(ext) {
             await wait(370);
             assert(labels(card.actor).join() === 'Connected,OnePlus Buds 4,L,80%,R,70%,Case,40%',
                 'Incorrect component values');
-            assert(!card.motion.timeline && card.actor.y === small.clock.get_transformed_position()[1],
+            assert(!small.clock.opacity && !card.motion.timeline && card.actor.y === small.clock.get_transformed_position()[1],
                 'Headset motion did not settle at the clock');
             await snap({x:card.actor.x-42,y:small.m.y,width:card.actor.width+84,height:158},'headset',158);
             ext.headsetNotice({event:'disconnect',id:1});
@@ -434,18 +569,19 @@ export async function probe(ext) {
             Main.messageTray.add(business);
             Main.messageTray.add(personal);
             notice(business);
-            assert(small.alert==='business' && !wide.alert && !small.playing && wide.playing,'Wrong alert display');
-            assert(small.alertIcon.gicon?.get_file()?.get_basename()==='whatsapp.png','Missing WhatsApp icon');
-            assert(small.date.text==='WhatsApp Business','Alert labels must contain only the account');
+            const businessCard = ext.notices.active;
+            assert(businessCard?.bar===small && wide.playing,'Wrong alert display');
+            assert(descendants(businessCard.actor).some(a=>a instanceof St.Icon &&
+                a.gicon?.get_file?.()?.get_basename()==='whatsapp.png'),'Missing WhatsApp icon');
+            assert(labels(businessCard.actor).filter(Boolean).join()==='WhatsApp Business,New message','Account preview exposed sender or text');
             await wait(300);
-            assert(!small.date.clutter_text.get_layout().is_ellipsized(),'WhatsApp account label is clipped');
-            await snap(small.m,'contextual-alert');
-            await wait(4500);
-            assert(!small.alert && small.playing,'Alert did not expire back to media');
+            await snap(small.m,'contextual-alert',130);
+            await wait(4700);
+            assert(!ext.notices.active && small.clock.opacity===255 && small.playing,'Alert did not expire back to media');
             notice(personal);
             let opened;
             ext.openWhatsApp = account=>{ opened=account; };
-            small.clock.emit('clicked',1);
+            ext.notices.active.open.emit('clicked',1);
             assert(opened==='personal' && !ext.pane,'Alert opened the wrong account');
             ext.activate({get_id:()=> 'vicinae-whatsapp-business.desktop'},small.m.index);
             assert(opened==='business','Pinned WhatsApp launch bypassed account window routing');
@@ -453,12 +589,12 @@ export async function probe(ext) {
             ext.headsetNotice(buds);
             assert(!ext.headset,'Do Not Disturb allowed a headset alert');
             notice(business);
-            assert(!small.alert,'Do Not Disturb allowed a contextual alert');
+            assert(!ext.notices.active,'Do Not Disturb allowed a contextual alert');
         } finally {
             ext.target = destination;
             ext.openWhatsApp = openWhatsApp;
             ext.notifications.set_boolean('show-banners',banners);
-            small.showAlert(null);
+            ext.notices.clear();
             business.destroy();
             personal.destroy();
         }
@@ -886,6 +1022,7 @@ export async function probe(ext) {
         ext.rebuild();
         await wait(400);
         assert(!ext.pane && ext.bars.length===3,'Hotplug rebuild');
+        assert(!ext.widgetCache.size,'Monitor rebuild left cached panels');
         console.log('LUMA rebuild OK');
         ext.settings.set_int('pill-width',110);
         ext.settings.set_int('pill-height',48);
@@ -924,6 +1061,13 @@ export async function probe(ext) {
         const lower = ext.bars.find(bar=>bar.m.width===1366);
         assert(lower.bottom && lower.clock.width === 165*lower.scale && lower.h === 42*lower.scale,
             'Live pill dimensions');
+        lower.weather.emit('clicked',1);
+        await wait(340);
+        assert(lower.weather.opacity===0 && ext.pane.actor.y+ext.pane.actor.height===lower.y+lower.h,
+            'Bottom weather did not expand upward from its pill');
+        ext.close();
+        await wait(280);
+        assert(lower.weather.opacity===255,'Bottom weather did not restore its pill');
         ext.open(lower,'home',lower.clock);
         await wait(400);
         assert(ext.pane.actor.y + ext.pane.actor.height === lower.y+lower.h,

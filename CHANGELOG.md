@@ -11,7 +11,9 @@
 
 ### Desktop
 
+- Flow, Weather, system meters and AI usage start preparing after a short hover. Luma prepares one panel at a time and discards unused work after four seconds. Clicking immediately still opens the widget without waiting for a timer.
 - Wired IEMs and recognized USB audio adapters can trigger the same connection animation as Bluetooth headphones. Switching between available outputs keeps the current card in place.
+- Notification cards can expand from the clock, show supported actions and return to the previous clock or music view. Disabling message previews returns ordinary banners to GNOME.
 
 ### Testing notes
 

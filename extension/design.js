@@ -16,7 +16,7 @@ const codexArtwork = Gio.File.new_for_uri(import.meta.url).get_parent()
 const codexImage = new Gio.FileIcon({file: codexArtwork});
 const whatsappArtwork = Gio.File.new_for_uri(import.meta.url).get_parent()
     .resolve_relative_path('assets/whatsapp.png');
-const whatsappImage = new Gio.FileIcon({file: whatsappArtwork});
+export const whatsappImage = new Gio.FileIcon({file: whatsappArtwork});
 
 const claudeImage = Gio.ThemedIcon.new_from_names(['claude-desktop','claude','starred-symbolic']);
 export function quotaIcon(key, size = 24) {
@@ -105,37 +105,42 @@ export function panelSurface(scale) {
     const surface = new St.DrawingArea({x_expand:true,y_expand:true});
     const base = [3,4,6].map(value=>value/255);
     let color;
-    let top;
+    let gradient;
     let homeLight;
     surface.restyle = (feed,slot,mesh = null)=>{
         const next = tint(wallpaperTint(feed,slot),[13,16,19],.33);
         if (next === color && mesh === (homeLight?.name ?? null)) return;
         homeLight = mesh ? greetingTexture(mesh) : null;
         color = next;
-        top = color.split(',').map(value=>Number(value)/255);
+        // A normalized gradient is reusable at every size during the morph.
+        const top = color.split(',').map(value=>Number(value)/255);
+        gradient = new Cairo.LinearGradient(0,0,0,1);
+        const shoulder = base.map((value,i)=>value+(top[i]-value)*.43);
+        gradient.addColorStopRGB(0,...top);
+        gradient.addColorStopRGB(.27,...shoulder);
+        gradient.addColorStopRGB(.61,...base);
+        gradient.addColorStopRGB(1,...base);
         surface.queue_repaint();
     };
     surface.connect('repaint',area=>{
         const [w,h] = area.get_surface_size();
-        if (!top || !w || !h) return;
+        if (!gradient || !w || !h) return;
         const cr = area.get_context();
         try {
-            // Concentrate the wallpaper tint near the header and keep the lower
-            // controls on an opaque, near-black surface.
-            const gradient = new Cairo.LinearGradient(0,0,0,h);
-            const shoulder = base.map((value,i)=>value+(top[i]-value)*.43);
-            gradient.addColorStopRGB(0,...top);
-            gradient.addColorStopRGB(.27,...shoulder);
-            gradient.addColorStopRGB(.61,...base);
-            gradient.addColorStopRGB(1,...base);
-            cr.setSource(gradient);
             rounded(cr,0,0,w,h,25*scale);
             cr.clip();
-            cr.paint();
+            const amount = homeLight ? Math.min(1,Math.max(0,(h/scale-42)/280)) : 0;
+            if (amount<1) {
+                cr.save();
+                cr.scale(w,h);
+                cr.setSource(gradient);
+                cr.paint();
+                cr.restore();
+            }
             if (homeLight && h > 42*scale) {
                 cr.scale(w/homeLight.width,h/homeLight.height);
                 cr.setSource(homeLight.pattern);
-                cr.paintWithAlpha(Math.min(1,(h/scale-42)/280));
+                cr.paintWithAlpha(amount);
             }
         } finally { cr.$dispose(); }
     });

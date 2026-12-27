@@ -290,7 +290,7 @@ export default class LumaPreferences extends ExtensionPreferences {
         });
         clocks.add(zones);
         const alerts = group(today,'Alerts');
-        toggle(alerts,'notification-previews','Notification previews','Show recent alerts in Today and the center pill while unlocked.');
+        toggle(alerts,'notification-previews','Notification previews','Expand the clock for incoming notifications and show previews in Today. Turn off to use GNOME banners.');
         toggle(alerts,'headset-alerts','Headphone connection and battery alerts');
         spin(alerts,'alert-duration','Message duration','Milliseconds in the center pill',100);
 

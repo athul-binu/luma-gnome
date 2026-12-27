@@ -3,6 +3,6 @@
   "name": "Luma",
   "description": "Adaptive workspace and application bars for Ubuntu with GNOME Shell.",
   "shell-version": ["46", "50"],
-  "version": 34,
+  "version": 37,
   "settings-schema": "org.gnome.shell.extensions.luma"
 }

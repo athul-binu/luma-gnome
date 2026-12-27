@@ -18,6 +18,16 @@ Hover to check your next meeting, browse the forecast or control your music. Cli
 
 *Recorded in a GNOME test session with sample events, messages and weather.*
 
+## Notification previews
+
+The clock expands into an incoming alert on the focused display, then folds back into the time or playing track. Click the message to open it, use an available action, or click the × to hide the preview. Hover to keep it open. Ordinary messages remain in notification history. WhatsApp Personal and Business show the account name without revealing the sender or message.
+
+![The center pill expands for a sample calendar notification](previews/notification-pill.gif)
+
+Adjust **Today → Alerts → Message duration** or turn off **Notification previews** to return to GNOME banners. Luma respects Do Not Disturb, the lock screen and app notification policies. Critical alerts, system feedback and complex prompts stay with GNOME. GNOME also handles banners while an interactive panel is open or the desktop cannot display a preview.
+
+The clock or track fades back in during the collapse. A playback change can adjust the destination width without starting a competing animation. Luma briefly keeps one empty notification layout and up to three recently used panels for reuse. It removes message text and actions when the preview closes and clears cached panels on lock, monitor changes or shutdown.
+
 ## Headphone connections
 
 Plug in your IEMs or connect Bluetooth earbuds and the clock expands for 5.5 seconds. Click the card to dismiss it early.
@@ -35,6 +45,8 @@ Open **More → Luma settings → Bar** to change the size and placement on all 
 ![Wide bar with sample weather, battery and system readings](previews/bar-wide.png)
 
 On displays at least 1880 logical pixels wide, memory and CPU sit beside the pinned apps. Memory shows the percentage and GB in use. On [smaller displays](previews/bar-compact.png), open **More** for readings that do not fit.
+
+Click weather, CPU, GPU, memory, AI usage, sound or Flow to expand that pill in place. Neighboring pills slide aside where space allows. Covered pills return as the panel folds back. Shared toolbar shortcuts still open below the bar, or above it on a bottom bar.
 
 The weather pill includes battery percentage and a charge gauge when available. The gauge turns green on external power. When the weather pill is hidden, the battery moves to the network pill.
 

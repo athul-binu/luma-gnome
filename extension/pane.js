@@ -69,6 +69,11 @@ export class Pane {
         this.actor = new St.Widget({style_class:'lu-panel',layout_manager:new Clutter.BinLayout(),
             reactive:true,track_hover:true,can_focus:true});
         this.fromClock = anchor===bar.clock && ['home','calendar','weather','alerts'].includes(kind);
+        // Individual meters own a pill. Flow's network button lives inside
+        // one, while toolbar shortcuts share their background with other buttons.
+        const origin = anchor === bar.quick ? anchor.get_parent() : anchor;
+        if ([bar.left,bar.right].includes(origin.get_parent()) && origin !== bar.apps)
+            this.sidePill = origin;
         this.actor.set_pivot_point(.5, 0);
         this.actor.width = Math.min(bar.m.width - 24*this.scale,
             (kind === 'switcher' ? 1008 : kind === 'launcher' ? 490 : kind === 'flow' ? 394 :
@@ -81,98 +86,170 @@ export class Pane {
         this.results = [];
     }
 
-    show(start) {
+    canReuse(bar,anchor,detail) {
+        if (this.scale!==bar.scale || this.actor.width>bar.m.width-24*bar.scale) return false;
+        if (this.kind==='home')
+            return this.cities.join()===this.owner.settings.get_strv('cities').slice(0,6).join();
+        if (this.kind==='flow') return anchor===bar.quick && !detail;
+        if (this.kind==='weather') return anchor===bar.weather;
+        if (this.kind==='usage') return anchor===bar.ai;
+        return this.kind==='stats' && this.metric===detail && anchor===bar.stats[detail];
+    }
+
+    reuse(bar,anchor,detail,hover) {
+        Object.assign(this,{bar,anchor,detail,hover});
+        if (this.sidePill) this.sidePill = anchor===bar.quick ? anchor.get_parent() : anchor;
+    }
+
+    mount() {
         const p = this.actor;
-        this.slot = this.anchor===this.bar.clock ? 1 : this.bar.left.contains(this.anchor) ? 0 : 2;
-        this.dead=false;
-        if (!this.built) {
-            const body = box('lu-panel-body',true,{x_expand:true,y_expand:true});
-            if (this.kind === 'usage') {
-                p.accessible_name = titles.usage;
-                body.add_style_class_name('lu-ai-panel');
-                this.content.add_style_class_name('lu-ai-list');
-                this.title.style_class = 'lu-ai-title';
-                body.add_child(this.title);
-            } else if (this.kind === 'flow') {
-                p.accessible_name = titles.flow;
-                body.add_style_class_name('lu-flow');
-                this.content.add_style_class_name('lu-flow-content');
-            } else if (this.kind === 'switcher') {
-                body.style = 'padding: '+switchPadding+'px;';
-                this.content.add_style_class_name('lu-switch-content');
-                p.accessible_name = titles.switcher;
-            } else {
-                const close = button('Close', icon('window-close-symbolic',15), () => this.owner.close(), 'lu-side');
-                if (this.kind === 'home') {
-                    body.add_style_class_name('lu-home');
-                    close.y_align = center;
-                    const profile = GLib.get_real_name().trim().split(/\s+/)[0];
-                    this.firstName = profile === 'Unknown' ? '' : profile;
-                    const welcome = box('lu-home-welcome', true, flex);
-                    this.title.style_class = 'lu-greeting';
-                    this.title.clutter_text.single_line_mode = true;
-                    this.localDate = label('', 'lu-home-date');
-                    this.localDate.clutter_text.single_line_mode = true;
-                    welcome.add_child(this.title);
-                    welcome.add_child(this.localDate);
-                    this.localTime = label('', 'lu-home-time');
-                    body.add_child(row(welcome, this.localTime, close));
-                } else {
-                    const heading = row(this.title,close);
-                    if (this.fromClock) {
-                        const back = button('Back to Today',icon('go-previous-symbolic',14),()=>this.jump('home'),'lu-side');
-                        heading.insert_child_at_index(back,0);
-                    }
-                    body.add_child(heading);
-                }
-            }
-            if (['home','calendar','weather','more','flow','usage'].includes(this.kind)) {
-                this.scrollBody = new St.ScrollView({overlay_scrollbars:true});
-                this.scrollBody.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
-                this.scrollBody.child = this.content;
-                body.add_child(this.scrollBody);
-            } else body.add_child(this.content);
-            if (this.kind === 'home') {
-                this.artworkBackdrop = artworkBackdrop(this.feed,this.scale);
-                p.add_child(this.artworkBackdrop);
-            } else if (!this.fromClock && !['flow','usage'].includes(this.kind)) {
-                this.surface = panelSurface(this.scale);
-                p.add_child(this.surface);
-            }
-            p.add_child(body);
-            Main.layoutManager.addTopChrome(p, {affectsStruts:false});
-            if (this.fromClock) this.motion = new ClockMotion(this);
-            p.connect('notify::height', () => this.place());
-            p.connect('notify::hover', () => {
-                if (this.dead) return;
-                if (p.hover) this.timer = cancel(this.timer);
-                else this.leaveTrigger(this.anchor);
-            });
+        const body = box('lu-panel-body',true,{x_expand:true,y_expand:true});
+        if (this.kind === 'usage') {
+            p.accessible_name = titles.usage;
+            body.add_style_class_name('lu-ai-panel');
+            this.content.add_style_class_name('lu-ai-list');
+            this.title.style_class = 'lu-ai-title';
+            body.add_child(this.title);
+        } else if (this.kind === 'flow') {
+            p.accessible_name = titles.flow;
+            body.add_style_class_name('lu-flow');
+            this.content.add_style_class_name('lu-flow-content');
+        } else if (this.kind === 'switcher') {
+            body.style = 'padding: '+switchPadding+'px;';
+            this.content.add_style_class_name('lu-switch-content');
+            p.accessible_name = titles.switcher;
         } else {
-            p.reactive=true;
-            p.show();
-            p.get_parent().set_child_above_sibling(p,null);
+            const close = button('Close', icon('window-close-symbolic',15), () => this.owner.close(), 'lu-side');
+            if (this.kind === 'home') {
+                body.add_style_class_name('lu-home');
+                close.y_align = center;
+                const profile = GLib.get_real_name().trim().split(/\s+/)[0];
+                this.firstName = profile === 'Unknown' ? '' : profile;
+                const welcome = box('lu-home-welcome', true, flex);
+                this.title.style_class = 'lu-greeting';
+                this.title.clutter_text.single_line_mode = true;
+                this.localDate = label('', 'lu-home-date');
+                this.localDate.clutter_text.single_line_mode = true;
+                welcome.add_child(this.title);
+                welcome.add_child(this.localDate);
+                this.localTime = label('', 'lu-home-time');
+                body.add_child(row(welcome, this.localTime, close));
+            } else {
+                const heading = row(this.title,close);
+                if (this.fromClock) {
+                    const back = button('Back to Today',icon('go-previous-symbolic',14),()=>this.jump('home'),'lu-side');
+                    heading.insert_child_at_index(back,0);
+                }
+                body.add_child(heading);
+            }
         }
+        if (['home','calendar','weather','more','flow','usage'].includes(this.kind)) {
+            this.scrollBody = new St.ScrollView({overlay_scrollbars:true});
+            this.scrollBody.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
+            this.scrollBody.child = this.content;
+            body.add_child(this.scrollBody);
+        } else body.add_child(this.content);
+        if (this.kind === 'home') {
+            this.artworkBackdrop = artworkBackdrop(this.feed,this.scale);
+            p.add_child(this.artworkBackdrop);
+        } else if (!this.fromClock && !this.sidePill && !['flow','usage'].includes(this.kind)) {
+            this.surface = panelSurface(this.scale);
+            p.add_child(this.surface);
+        }
+        p.add_child(body);
+        // Map the completed tree once, avoiding repeated style and
+        // allocation work as the individual tiles are appended.
+        if (this.sidePill) p.hide();
+        Main.layoutManager.addTopChrome(p, {affectsStruts:false});
+        if (this.fromClock || this.sidePill) this.motion = new ClockMotion(this);
+        p.connect('notify::height', () => this.place());
+        p.connect('notify::hover', () => {
+            if (this.dead) return;
+            if (p.hover) this.timer = cancel(this.timer);
+            else this.leaveTrigger(this.anchor);
+        });
+    }
+
+    sizeScroll() {
         if (this.scrollBody) {
             const reserved = this.fromClock ? 112 : (this.kind === 'flow' ? 65 : 120) + this.bar.h/this.scale;
             this.scrollBody.style = 'max-height: '+Math.floor(this.bar.m.height/this.scale-reserved)+'px;';
             this.scrollBody.vadjustment.value = 0;
         }
+    }
+
+    prepare() {
+        // Lay out the panel outside the stage without input, focus or paint.
+        this.dead = this.prewarmed = true;
+        this.slot = this.bar.left.contains(this.anchor) ? 0 : 2;
+        this.mount();
+        this.motion.surface.hide();
+        this.sizeScroll();
+        this.restyle();
+        this[this.kind]();
+        this.built = true;
+        const p = this.actor;
+        p.can_focus = false;
+        p.opacity = 0;
+        p.set_clip(0,0,0,0);
+        p.set_position(-p.width-10,-10);
+        // Resolve styles one row at a time. Changing St's reactive state
+        // would invalidate the styles again on the first click.
+        this.pendingRows = this.content.get_children().filter(row=>row.visible);
+        for (const row of this.pendingRows) row.hide();
+        this.layoutTimer = GLib.timeout_add(GLib.PRIORITY_LOW,10,()=>{
+            if (this.anchor.hover && this.bar.shown && !this.owner.pane &&
+                !this.owner.notices.active && !this.owner.headset && !Main.overview.visible &&
+                this.pendingRows.length) {
+                if (!p.visible) p.show();
+                this.pendingRows.shift().show();
+                return GLib.SOURCE_CONTINUE;
+            }
+            p.hide();
+            this.layoutTimer = 0;
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    show(start) {
+        const p = this.actor;
+        this.slot = this.anchor===this.bar.clock ? 1 : this.bar.left.contains(this.anchor) ? 0 : 2;
+        this.dead=false;
+        if (!this.built) {
+            this.mount();
+        } else {
+            if (this.prewarmed) {
+                this.layoutTimer = cancel(this.layoutTimer);
+                for (const row of this.pendingRows) row.show();
+                this.pendingRows = null;
+                p.remove_clip();
+                p.can_focus = true;
+            }
+            p.reactive=true;
+            p.show();
+            p.get_parent().set_child_above_sibling(p,null);
+        }
+        this.prewarmed = false;
+        this.sizeScroll();
         this.place();
         // A modal grab starts event propagation at its actor, below the stage.
         const modal = this.kind === 'switcher' || this.kind === 'launcher';
         connect(modal ? p : global.stage, 'captured-event', (_stage, event) => this.capture(event), this.cleanup);
         connect(this.anchor,'destroy', () => this.owner.close(true), this.cleanup);
-        if (this.motion || ['weather','calendar'].includes(this.kind))
+        if (this.fromClock || ['weather','calendar'].includes(this.kind))
             connect(this.owner.settings,'changed::today-background',()=>this.restyle(),this.cleanup);
         if (this.kind !== 'home') this.restyle();
-        if (this.built) {
+        if (!this.built) this[this.kind]();
+        else if (this.kind==='home') {
             this.refreshHome();
             this.refreshDay();
-        }
-        else this[this.kind]();
+        } else if (this.kind==='stats') this.refreshReadings();
+        else if (this.kind==='weather') this.weather();
+        else if (this.kind==='usage') for (const key of quotaKeys) this.refreshQuota(key);
+        else if (this.kind==='flow') this.controls.resume();
         this.agenda?.show();
         this.built=true;
+        if (this.sidePill) p.show();
         p.ensure_style();
         if (modal) {
             this.grab = Main.pushModal(p);
@@ -194,7 +271,7 @@ export class Pane {
     restyle() {
         const surface = this.motion?.surface ?? this.surface;
         if (!surface) return;
-        const themed = this.motion || ['weather','calendar'].includes(this.kind);
+        const themed = this.fromClock || ['weather','calendar'].includes(this.kind);
         const mesh = themed && !this.artworkBackdrop?.visible ?
             this.owner.settings.get_string('today-background') : null;
         if (this.mesh !== mesh) {
@@ -208,13 +285,25 @@ export class Pane {
     place() {
         if (this.dead) return;
         const {m, scale} = this.bar;
-        const a = this.anchor;
+        const a = this.sidePill ?? this.anchor;
         const [x] = a.get_transformed_position();
         const middle = this.kind === 'switcher' || this.fromClock ? m.x + m.width/2 : x + a.width/2;
-        const start = Math.round(Math.max(m.x + 10*scale, Math.min(m.x+m.width-this.actor.width-10*scale,
-            middle - this.actor.width/2)));
+        let min = m.x + 10*scale;
+        let max = m.x+m.width-this.actor.width-10*scale;
+        if (this.sidePill) {
+            const clock = this.bar.clock;
+            const [cx] = clock.get_transformed_position();
+            if (this.slot === 2) {
+                min = Math.min(max,cx+clock.width+7*scale);
+            } else {
+                max = Math.max(min,cx-this.actor.width-7*scale);
+                const apps = this.bar.apps;
+                min = Math.min(max,apps.get_transformed_position()[0]+apps.width+7*scale);
+            }
+        }
+        const start = Math.round(Math.max(min,Math.min(max,middle-this.actor.width/2)));
         const gap = this.kind === 'switcher' ? 5 : 7;
-        const offset = this.fromClock ? 0 : this.bar.h + gap*scale;
+        const offset = this.motion ? 0 : this.bar.h + gap*scale;
         const y = this.bar.bottom ? this.bar.y + this.bar.h - offset - this.actor.height : this.bar.y + offset;
         this.actor.set_position(start, y);
         this.actor.set_pivot_point(Math.max(0,Math.min(1,(middle-start)/this.actor.width)), this.bar.bottom ? 1 : 0);
@@ -336,7 +425,6 @@ export class Pane {
     native(role) { this.owner.native(this.bar,role,this.bar.clock); }
     flow() {
         this.controls = new Flow(this);
-        this.cleanup.push(()=>this.controls.destroy());
         this.controls.show(this.detail || 'main');
     }
     openFlow(page) { this.owner.open(this.bar,'flow',this.bar.quick,page); }
@@ -778,7 +866,7 @@ export class Pane {
         this.metricBody.destroy_all_children();
         this.updateMetric=this[key+'View']();
         this.updateProcesses=key==='gpu' ? null : this.processView(key);
-        this.owner.monitoring();
+        if (!this.dead) this.owner.monitoring();
         this.refreshReadings();
         if (this.metricBody.mapped) {
             this.metricBody.remove_transition('opacity');
@@ -901,13 +989,7 @@ export class Pane {
         };
     }
 
-    processView(metric) {
-        const cpu=metric==='cpu';
-        const card=box('lu-metric-card lu-process-card',true);
-        const unit=cpu ? '% of one logical CPU' : 'Combined RSS';
-        card.add_child(row(text(cpu?'Top CPU processes':'Top memory processes','lu-metric-heading'),
-            label(unit,'lu-legend')));
-        const fallback=Gio.ThemedIcon.new('application-x-executable-symbolic');
+    processIcons() {
         const appIcons=new Map();
         for (const app of Shell.AppSystem.get_default().get_installed()) {
             const appIcon=app.get_icon();
@@ -923,6 +1005,16 @@ export class Pane {
                 else if (previous && !previous.equal(appIcon)) appIcons.set(key,null);
             }
         }
+        return appIcons;
+    }
+
+    processView(metric) {
+        const cpu=metric==='cpu';
+        const card=box('lu-metric-card lu-process-card',true);
+        const unit=cpu ? '% of one logical CPU' : 'Combined RSS';
+        card.add_child(row(text(cpu?'Top CPU processes':'Top memory processes','lu-metric-heading'),
+            label(unit,'lu-legend')));
+        const fallback=Gio.ThemedIcon.new('application-x-executable-symbolic');
         const items=[];
         for (let i=0;i<4;i++) {
             const appIcon=new St.Icon({gicon:fallback,icon_size:18,y_align:center});
@@ -952,7 +1044,9 @@ export class Pane {
                 line.visible=!!entry;
                 if (!entry) return;
                 if (name.text!==entry[0]) {
-                    appIcon.gicon=appIcons.get(entry[0].toLowerCase()) ?? fallback;
+                    // Do not enumerate installed applications on a hover.
+                    this.appIcons ??= this.processIcons();
+                    appIcon.gicon=this.appIcons.get(entry[0].toLowerCase()) ?? fallback;
                     name.text=entry[0];
                 }
                 const amount=cpu ? entry[1]+'%' : memorySize(entry[1]*2**20);
@@ -969,7 +1063,7 @@ export class Pane {
     refreshReadings(changed=null) {
         if (this.metric && (!changed || changed===this.metric || this.metric==='cpu' && changed==='cores'))
             this.updateMetric(changed);
-        if (this.updateProcesses && (!changed || changed==='top-'+this.metric)) this.updateProcesses();
+        if (!this.dead && this.updateProcesses && (!changed || changed==='top-'+this.metric)) this.updateProcesses();
         for (const key of ['cpu','gpu','ram',...quotaKeys,'disk']) {
             if (changed && changed!==key || !this.nodes[key]) continue;
             const next=reading(this.feed,key);
@@ -1356,6 +1450,7 @@ export class Pane {
     destroy(instant) {
         if (this.dead) return;
         this.dead = true;
+        this.controls?.suspend();
         this.artworkBackdrop?.stop();
         this.timer=cancel(this.timer);
         this.progressTimer=cancel(this.progressTimer);
@@ -1379,23 +1474,20 @@ export class Pane {
 
     finish(drop=false) {
         if (!this.actor) return;
+        this.layoutTimer = cancel(this.layoutTimer);
         this.owner.retired.delete(this);
         const actor = this.actor;
         actor.remove_all_transitions();
-        // Bound the cache to the one frequently opened clock panel. Its
-        // subscriptions and playback timers have already been disconnected.
-        const cache = !drop && this.owner.live && this.built && this.kind === 'home';
+        const cache = !drop && this.owner.live && this.built && !Main.sessionMode.isLocked &&
+            (this.kind==='home' || (this.sidePill && (['stats','weather','usage'].includes(this.kind) ||
+                (this.kind==='flow' && this.controls.page==='main'))));
         this.motion?.hide(!cache);
         if (cache) {
-            this.owner.discardHome();
             actor.hide();
-            this.owner.cachedHome=this;
-            this.owner.homeTimer=after(12000,()=>{
-                this.owner.homeTimer=0;
-                this.owner.discardHome();
-            });
+            this.owner.cacheWidget(this);
             return;
         }
+        this.controls?.destroy();
         this.actor = null;
         // An instant dismissal in the opening frame can still have an allocation
         // queued. Let that frame finish with an invisible, unresponsive actor.

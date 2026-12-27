@@ -31,6 +31,7 @@ const pad = [
 ];
 const flex = {x_expand:true};
 
+
 // Keep native slider input and accessibility. Paint the fill at its exact
 // percentage, including zero, instead of reserving space for a round handle.
 // GTypes live for the whole Shell process, even after an update.
@@ -78,7 +79,7 @@ function first(indicator) {
 }
 
 // Keep Shell's own toggles and sliders in their original containers. Flow
-// subscribes to their state only for the lifetime of the visible page.
+// Invalidations during a short cache stay are consumed on the next open.
 function shellControls(quick) {
     const network = quick._network;
     return {
@@ -144,10 +145,23 @@ export class Flow {
         this.listeners = null;
     }
 
+    suspend() {
+        if (this.pending) this.stale = true;
+        this.pending = cancel(this.pending);
+    }
+
+    resume() {
+        if (this.stale) this.show('main');
+        else this.syncBattery?.();
+    }
+
     // Page subscriptions are owned by the actors so removing a hot-plugged
     // Shell slider or switching pages releases both ends of the connection.
     watch(source, signal, callback) {
-        if (source) source.connectObject(signal,callback,this.listeners);
+        if (source) source.connectObject(signal,(...args)=>{
+            if (this.pane.dead) this.stale = true;
+            else callback(...args);
+        },this.listeners);
     }
 
     refresh() {
@@ -176,6 +190,7 @@ export class Flow {
 
     show(page, direction = 0) {
         this.destroy();
+        this.stale = false;
         const scroll = this.pane.scrollBody;
         const oldHeight = scroll.height;
         scroll.remove_transition('height');
@@ -186,6 +201,7 @@ export class Flow {
         const header = box('lf-head');
         this.host.add_child(header);
         this.controls = shellControls(this.quick);
+        if (page==='main') this.watch(this.owner.settings,'changed::flow-display',()=>this.refresh());
         const theme = ()=>{
             selected(this.pane.actor,this.owner.interface.get_string('color-scheme') !== 'prefer-dark');
             this.syncBattery?.();
@@ -429,7 +445,9 @@ export class Flow {
             if (mute) symbol.icon_name = percent?'audio-volume-high-symbolic':'audio-volume-muted-symbolic';
         };
         const sync = ()=>{
-            if (this.pane.dead) return;
+            // A prepared page needs its initial value. Writes remain disabled
+            // until the panel is opened and live changes go through watch().
+            if (this.pane.dead && !this.pane.prewarmed) return;
             syncing = true;
             slider.value = Math.max(0,Math.min(1,read()));
             syncing = false;

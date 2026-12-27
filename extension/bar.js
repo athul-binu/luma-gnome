@@ -111,15 +111,8 @@ export class Bar {
         }
         this.levels.hide();
         this.levels.connect('notify::mapped', () => this.updatePlaybackIndicator());
-        this.alertIcon = whatsappIcon();
-        this.whatsappImage = this.alertIcon.gicon;
-        this.alertIcon.hide();
-        this.clock = button('Clock, media and calendar', row(this.alertIcon,this.musicIcon,this.date,this.levels,this.timeLabel),
-            b => {
-                if (this.preview) owner.activateNotice(this.preview);
-                else if (this.alert) owner.openWhatsApp(this.alert);
-                else owner.open(this,'home',b);
-            }, 'lu-clock');
+        this.clock = button('Clock, media and calendar', row(this.musicIcon,this.date,this.levels,this.timeLabel),
+            b => owner.open(this,'home',b), 'lu-clock');
         this.clock.y = this.y-rootY;
         if (this.ratio < .98) this.clock.add_style_class_name('narrow');
         this.clock.height = this.h;
@@ -138,6 +131,7 @@ export class Bar {
             const status = row(this.weatherIcon,this.temperature,this.gauge);
             status.add_style_class_name('lu-weather-status');
             this.weather = button('Weather',status,b=>owner.open(this,'weather',b),'lu-stat');
+            this.prewarm(this.weather,'weather');
             this.right.add_child(this.weather);
         }
         const providers = metrics.filter(k=>quotaKeys.includes(k));
@@ -162,6 +156,7 @@ export class Bar {
                 b => owner.open(this,'stats',b,key),'lu-stat lu-reading');
             node.height=this.h;
             this.stats[key]=node;
+            this.prewarm(node,'stats',key);
             const side = split && key !== 'gpu' ? this.left : this.right;
             side.add_child(node);
         }
@@ -195,6 +190,7 @@ export class Bar {
         this.quick = button('Flow quick controls',
             row(this.networkIcon, this.batteryIcon), b => owner.open(this, 'flow', b), 'lu-mini');
         this.quick.connect('scroll-event', (_b, event) => owner.volumeScroll(event));
+        this.prewarm(this.quick,'flow');
         quick.add_child(this.quick);
         this.root.connect('enter-event', (_actor, event) => {
             if (this.shown && this.inStrip(...event.get_coords())) this.keepOpen();
@@ -274,6 +270,7 @@ export class Bar {
         }
         this.ai = button('AI usage',group,b=>this.owner.open(this,'usage',b),'lu-stat lu-reading');
         this.ai.height = this.h;
+        this.prewarm(this.ai,'usage');
         this.right.add_child(this.ai);
     }
 
@@ -289,6 +286,14 @@ export class Bar {
         return item;
     }
 
+    prewarm(node,kind,detail=null) {
+        node.connect('notify::hover',()=>{
+            if (node.hover) this.owner.schedulePrewarm(this,kind,node,detail);
+            else this.owner.cancelPrewarm(node);
+        });
+        node.connect('destroy',()=>this.owner.cancelPrewarm(node));
+    }
+
     hover(node, kind, group = null) {
         node.connect('notify::hover', () => {
             if (node.hover) {
@@ -298,7 +303,7 @@ export class Bar {
                 this.hoverTimer = after(kind === 'home' ? 170 : 320, () => {
                     this.hoverTimer = 0;
                     if (node.hover && this.owner.settings.get_boolean(setting) &&
-                        !(kind === 'home' && (this.alert || this.owner.headset)) &&
+                        !this.owner.notices.active && !this.owner.headset &&
                         !Main.overview.visible && !this.owner.pane && !this.owner.nativeMenu)
                         this.owner.open(this, kind, node, group, true);
                 });
@@ -387,34 +392,30 @@ export class Bar {
     updateTime() {
         const now = GLib.DateTime.new_now_local();
         const track = this.owner.player();
-        const active = this.owner.settings.get_boolean('show-music') && !this.alert &&
+        const active = this.owner.settings.get_boolean('show-music') &&
             track && track.status === 'Playing' && track.trackTitle && !this.compact;
-        const account = this.alert === 'business' ? 'Business' : 'Personal';
-        const title = this.preview ? this.preview.title : this.alert ? (this.compact ? account : 'WhatsApp '+account) :
-            active ? track.trackTitle : now.format(this.owner.clock24 ? '%a  %e %b' : '%a %-d %b');
-        const alertWidth = this.compact ? 122 : this.owner.clock24 ? 256 : 270;
-        const width = this.alert ? alertWidth : active ? 270 : this.compact ? 94 : 165;
+        const title = active ? track.trackTitle : now.format(this.owner.clock24 ? '%a  %e %b' : '%a %-d %b');
+        const width = active ? 270 : this.compact ? 94 : 165;
         const newWidth = Math.round(width * this.ratio) * this.scale;
+        const masked = !!this.clockMotion;
+        if (masked && newWidth !== this.clockWidth && !this.clockMotion.retarget(newWidth)) return;
         const trackChanged=this.date.text!==title;
         if (trackChanged) {
             this.date.text = title;
-            if (this.shown && this.clockWidth && this.date.mapped) {
+            if (!masked && this.shown && this.clockWidth && this.date.mapped) {
                 this.date.opacity=100;
                 this.date.translation_y=2*this.scale;
                 animate(this.date,160,{opacity:255,translation_y:0});
             }
         }
-        this.alertIcon.visible = !!this.alert;
-        this.clock.accessible_name = this.preview?.title ?? (this.alert ? 'Open WhatsApp '+account : 'Clock, media and calendar');
-        this.date.visible = !!this.alert || !this.compact;
-        this.timeLabel.visible = !(this.alert && this.compact);
+        this.date.visible = !this.compact;
         this.timeLabel.text = now.format(this.owner.clock24 ? '%H:%M' : '%l:%M %p').trim();
         this.musicIcon.refresh(this.owner.feed);
         for (const actor of [this.musicIcon, this.levels]) {
             if (actor.visible === !!active) continue;
             actor.remove_transition('opacity');
             actor.visible = !!active;
-            if (active && this.shown && this.clockWidth && St.Settings.get().enable_animations) {
+            if (active && !masked && this.shown && this.clockWidth && St.Settings.get().enable_animations) {
                 actor.opacity = 0;
                 animate(actor, 155, {opacity:255, delay:42});
             } else actor.opacity = 255;
@@ -426,30 +427,16 @@ export class Bar {
         this.updatePlaybackIndicator();
         if (active) this.clock.add_style_class_name('music');
         else this.clock.remove_style_class_name('music');
-        if (!active && !this.alert && !this.owner.clock24) this.clock.add_style_class_name('twelve-hour');
+        if (!active && !this.owner.clock24) this.clock.add_style_class_name('twelve-hour');
         else this.clock.remove_style_class_name('twelve-hour');
-        this.date.style_class = active || this.alert ? 'lu-track' : 'lu-caption';
+        this.date.style_class = active ? 'lu-track' : 'lu-caption';
         this.date.width = active ? (this.owner.clock24 ? 126:101)*this.scale + newWidth-270*this.scale : -1;
-        if (this.clockWidth && this.clockWidth !== newWidth && this.shown) animate(this.clock, 260, {width: newWidth});
+        if (!masked && this.clockWidth && this.clockWidth !== newWidth && this.shown) animate(this.clock, 260, {width: newWidth});
         else if (this.clockWidth !== newWidth) {
             this.clock.remove_transition('width');
             this.clock.width = newWidth;
         }
         this.clockWidth = newWidth;
-    }
-
-    showAlert(account, preview = null) {
-        this.alertTimer = cancel(this.alertTimer);
-        if (this.alert !== account || this.preview !== preview) {
-            this.alert = account;
-            this.preview = preview;
-            this.alertIcon.gicon = preview?.icon ?? this.whatsappImage;
-            this.updateTime();
-        }
-        if (account) this.alertTimer = after(this.owner.settings.get_int('alert-duration'), () => {
-            this.alertTimer = 0;
-            this.showAlert(null);
-        });
     }
 
     updatePlaybackIndicator() {
@@ -628,7 +615,6 @@ export class Bar {
         } else {
             this.hold = false;
             this.root.reactive = false;
-            if (this.alert) this.showAlert(null);
         }
         this.updatePlaybackIndicator();
         this.edge.reactive = !yes;
@@ -646,7 +632,7 @@ export class Bar {
 
     destroy() {
         this.dead = true;
-        for (const key of ['hoverTimer','edgeTimer','hideTimer','alertTimer','fitTimer']) this[key] = cancel(this[key]);
+        for (const key of ['hoverTimer','edgeTimer','hideTimer','fitTimer']) this[key] = cancel(this[key]);
         for (const actor of [this.root,this.edge]) {
             Main.layoutManager.removeChrome(actor);
             actor.destroy();

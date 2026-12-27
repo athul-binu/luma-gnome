@@ -1,5 +1,36 @@
 # Luma verification
 
+## Version 37 lazy widget preparation
+
+GNOME Shell 50.1 ran five fresh sessions per version on software-rendered virtual displays. Each widget started with an empty panel cache. A virtual pointer hovered for 250 ms before dispatching the click. The table gives median milliseconds from click to the first painted width change greater than one pixel.
+
+| Widget | 60 Hz v36 | 60 Hz v37 | 144 Hz v36 | 144 Hz v37 |
+|---|---:|---:|---:|---:|
+| Flow | 238 | 128 | 356 | 73 |
+| Weather | 106 | 78 | 75 | 67 |
+| CPU | 89 | 84 | 31 | 23 |
+| AI usage | — | — | 117 | 69 |
+
+AI usage only fit the wider display. Hover preparation began in all 35 v37 trials. A 5 ms main-loop probe saw median longest intervals of 9–51 ms during preparation across these scenarios, with a 154 ms outlier. The results include clicks that interrupted layout. On the 60 Hz display, Flow started sooner but its median opening completion time increased from 344 to 360 ms. Physical display timing remains unverified.
+
+In three more fresh sessions per version, clicks after 20 ms bypassed preparation in all 21 v37 trials. Five of seven v37 medians were slower, including Flow at 144 Hz (478 to 751 ms). Fast first clicks can still hitch.
+
+The separate 182-cycle run found no width reversals. Its single first CPU open was slower on both displays than in the earlier v36 run. Repeat widget opens took 12–28 ms to start moving on v37. The desktop probe verified hover cancellation, focus preservation, reuse on a virtual mouse click, and unchanged monitoring demand during CPU preparation.
+
+## Version 36 motion and panel reuse
+
+The 182-cycle GNOME Shell 50.1 comparison repeated the v35 notification, playback, simple-panel and widget tests on software-rendered 60 Hz and 144 Hz virtual displays. With ordinary notifications, the median time between the alert fading below 5% opacity and the clock becoming fully visible fell from 133 to 33 ms at 60 Hz and from 132 to 28 ms at 144 Hz. The two now overlap in a crossfade. Starting playback 95 ms into closing reversed the width in 12 of 12 trials on v35 and 0 of 12 on v36.
+
+Repeat opens at 144 Hz reached the first width change in a median 18 ms for Flow, 15 ms for weather and 13 ms for AI usage. First opens still varied substantially. Flow's first 60 Hz open took 285 ms to move, up from 255 ms. The 144 Hz music test also showed more long paint intervals. These are virtual paint timings, not hardware frame loss measurements.
+
+The desktop suite tested crossfades, reduced motion, the panel cache limit, reopening Flow on another display, cleanup on monitor rebuild, notification actions, and interrupted transitions. The animation targets remain 260 ms open and 200 ms close.
+
+## Version 35 animated notifications and widgets
+
+On GNOME Shell 50.1, the three-display test exercised the clock animation, the notification queue, dismissal without deleting history, opening a notification, action buttons, withdrawal, WhatsApp account privacy, Do Not Disturb and reduced motion. Separate notifications sent through the desktop notification service verified one Luma card without a native duplicate, native delivery of a critical alert, in-place content replacement and upward expansion on the bottom bar.
+
+The widget test checked the starting and ending bounds, restoration of neighboring pills and anchor opacity for CPU, GPU, RAM, weather, AI usage, sound and Flow. The notification preview was captured in the disposable session with sample text and a shortened hold. GNOME Shell 46 was not available for live verification.
+
 ## Version 34 built-in updater
 
 A disposable GNOME Shell 50.1 session ran the installed command from outside the source directory. A newer fixture ZIP replaced the live build without restarting Shell, preserved a custom setting and clipboard history, and restarted the correct readings helper. An activation failure restored the prior version, reinstalling the same version did nothing, and changing the loader produced a pending update.
