@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import St from 'gi://St';
 import UPower from 'gi://UPowerGlib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -54,16 +55,26 @@ export class Bar {
         const appRoom = width/scale/2 - 300 - meterSpace;
         this.slots = Math.min(slots,Math.max(1,Math.floor(appRoom/(this.appSize+2*this.padding))));
         this.shown = true;
+        this.builtIn = false;
+        this.compositing = false;
         this.root = new St.Widget({style_class: 'lu-bar', reactive: false, track_hover: true,
             x, y:rootY, width, height: this.h + offset});
         this.edge = new St.Widget({x, y:this.bottom ? y+monitor.height-2*scale : y,
             width, height:2*scale, reactive:false});
         Main.layoutManager.addChrome(this.edge, {affectsStruts: false});
         Main.layoutManager.addChrome(this.root, {affectsStruts: false});
+        this.root.connect('notify::mapped', () => this.syncCompositing());
+        this.root.connect('destroy', () => this.setCompositing(false));
         // Disabling a reactive edge under a stationary pointer can leave its
         // St hover property set. Use crossing events and the fixed monitor bounds.
         this.edge.connect('enter-event', () => {
             this.edgeTimer = cancel(this.edgeTimer);
+            if (this.recovering && !this.dead && !this.shown && this.inStrip(...global.get_pointer()) &&
+                !Main.overview.visible && !Main.sessionMode.isLocked) {
+                this.keepOpen();
+                this.show(true);
+                return Clutter.EVENT_PROPAGATE;
+            }
             this.edgeTimer = after(owner.settings.get_int('reveal-delay'), () => {
                 this.edgeTimer = 0;
                 if (this.dead || this.shown || Main.overview.visible || Main.sessionMode.isLocked) return;
@@ -643,10 +654,45 @@ export class Bar {
     }
 
     check() {
-        // Focus and window geometry updates must respect the same exit delay.
-        if (this.hold && !this.inStrip(...global.get_pointer())) this.leave();
+        // A hover panel can cover the bar and swallow its pointer enter.
+        // Recheck the fixed strip before hiding a revealed bar on panel close.
+        // A hidden bar still has to pass the edge dwell timer.
+        if (this.shown && (this.blocked || this.hold)) {
+            if (this.inStrip(...global.get_pointer())) this.keepOpen();
+            else if (this.hold) this.leave();
+        }
         const forced = this.owner.pane?.bar === this || this.owner.nativeMenu?.bar === this;
         this.show(!this.blocked || forced || this.hold);
+        this.syncCompositing();
+    }
+
+    syncCompositing() {
+        // A built-in display can lose the overlay while its actors still
+        // report full opacity. Keep it composited through the last fade frame.
+        this.setCompositing(!!(this.builtIn && this.blocked && this.owner.live && !this.dead &&
+            this.root.mapped && !Main.overview.visible && !Main.sessionMode.isLocked));
+    }
+
+    setCompositing(needed) {
+        // Mutter counts inhibitors globally. Balance only our own request,
+        // including interrupted hides, monitor changes and extension reloads.
+        if (needed === this.compositing) return;
+        if (Meta.disable_unredirect_for_display && Meta.enable_unredirect_for_display) {
+            if (needed) Meta.disable_unredirect_for_display(global.display);
+            else Meta.enable_unredirect_for_display(global.display);
+        } else if (global.compositor?.disable_unredirect && global.compositor.enable_unredirect) {
+            if (needed) global.compositor.disable_unredirect();
+            else global.compositor.enable_unredirect();
+        } else return;
+        this.compositing = needed;
+    }
+
+    setRecoveryZone(active) {
+        // Keep the stationary hit area during the exit animation. Once the
+        // bar is fully hidden only the normal two-pixel edge is active.
+        this.recovering = active;
+        this.edge.height = active ? this.h + barInset*this.scale : 2*this.scale;
+        if (this.bottom) this.edge.y = this.m.y+this.m.height-this.edge.height;
     }
 
     show(yes) {
@@ -663,14 +709,17 @@ export class Bar {
             this.root.reactive = false;
         }
         this.updatePlaybackIndicator();
+        this.setRecoveryZone(!yes);
         this.edge.reactive = !yes;
         animate(this.root, yes ? 210 : 155, {
             translation_y: yes ? 0 : (this.bottom ? 1 : -1) * (this.h + (barInset+6)*this.scale),
             opacity: yes ? 255 : 0,
             onComplete: () => {
                 if (this.dead) return;
-                if (!this.shown) this.root.hide();
-                else if (this.hold && !this.inStrip(...global.get_pointer())) this.leave();
+                if (!this.shown) {
+                    this.setRecoveryZone(false);
+                    this.root.hide();
+                } else if (this.hold && !this.inStrip(...global.get_pointer())) this.leave();
             },
         });
         this.owner.monitoring();
@@ -678,6 +727,7 @@ export class Bar {
 
     destroy() {
         this.dead = true;
+        this.setCompositing(false);
         for (const key of ['hoverTimer','edgeTimer','hideTimer','fitTimer']) this[key] = cancel(this[key]);
         for (const actor of [this.root,this.edge]) {
             Main.layoutManager.removeChrome(actor);

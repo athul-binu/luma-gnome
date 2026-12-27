@@ -916,15 +916,91 @@ export async function probe(ext) {
         w.maximize(...maximizeArgs);
         await wait(650);
         assert(!small.shown && wide.shown,'Independent hide');
+        // Today covers the clock and can consume the pointer's return to the
+        // top margin. Catch even a single fade before the edge reveals it again.
+        const returnX = small.m.x + small.m.width/2 - 59*small.scale;
+        for (const offset of [0,1,3,6]) {
+            await moveTo(returnX,small.m.y);
+            await until(()=>small.root.opacity===255 && small.shown);
+            await moveTo(returnX,small.y+small.h/2);
+            await until(()=>ext.pane?.kind==='home');
+            assert(ext.pane?.hover && ext.pane.bar===small,'Today did not open on hover');
+            await moveTo(returnX,small.m.y+160*small.scale);
+            ext.queue();
+            await wait(ext.settings.get_int('hide-delay')+200);
+            assert(ext.pane?.kind==='home' && !small.hold,'Today must be holding the bar open alone');
+            let faded = false;
+            const signal = small.root.connect('notify::opacity',()=>{faded ||= small.root.opacity<255;});
+            try {
+                await moveTo(returnX,small.m.y+offset);
+                await wait(950);
+                assert(!ext.pane && small.shown && small.hold && small.root.mapped && !faded,
+                    'Bar flickered after returning from Today at offset '+offset);
+            } finally {
+                small.root.disconnect(signal);
+            }
+            await moveTo(returnX,small.m.y+small.m.height-60);
+            await wait(ext.settings.get_int('hide-delay')+350);
+            assert(!small.shown && !small.root.visible,'Bar remained after leaving the edge');
+        }
+        console.log('LUMA maximized Today return at 0, 1, 3 and 6 px OK');
+        const checkReentry = async () => {
+            const x = small.m.x + small.m.width/2 + 230;
+            const inside = small.m.y + 18*small.scale;
+            const outside = small.m.y + 160*small.scale;
+            assert(!small.compositing,'Hidden bar retained a compositor request');
+            await moveTo(x,small.m.y);
+            await until(()=>small.shown && small.root.opacity===255);
+            assert(small.shown && small.hold,'Edge did not reveal the bar');
+            assert(small.compositing===small.builtIn && !wide.compositing,
+                'Compositing should be requested only by a covered built-in display');
+            // Use a real fading frame so the test follows the compositor's
+            // frame clock even under load. Return below the two-pixel edge.
+            let returned = false;
+            const id = small.root.connect('notify::opacity',()=>{
+                if (returned || small.shown || small.root.opacity>80 || !small.root.opacity) return;
+                returned = true;
+                pointer.notify_relative_motion(GLib.get_monotonic_time(),0,inside-outside);
+            });
+            try {
+                await moveTo(x,outside);
+                await wait(ext.settings.get_int('hide-delay')+600);
+            } finally {
+                small.root.disconnect(id);
+            }
+            assert(returned && small.inStrip(...global.get_pointer()),'Pointer missed closing strip');
+            assert(small.shown && small.hold && small.root.mapped && small.root.opacity===255 &&
+                !small.edge.reactive,'Returning during the fade failed to recover the bar');
+            assert(small.compositing===small.builtIn,'Interrupted fade lost the compositor request');
+            await moveTo(x,outside);
+            await wait(ext.settings.get_int('hide-delay')+350);
+            assert(!small.shown && !small.root.visible && small.edge.reactive &&
+                small.edge.height===2*small.scale,'Recovery zone remained after closing');
+            assert(!small.compositing,'Compositing remained active after the fade');
+            await moveTo(x,inside);
+            await wait(ext.settings.get_int('reveal-delay')+120);
+            assert(!small.shown,'A fully hidden bar should only reveal from the edge');
+            await moveTo(x,outside);
+        };
+        // Headless outputs are external. Exercise the laptop code path with
+        // Mutter's actual API and the same input sequence used on an external.
+        assert(!small.builtIn && !wide.builtIn,'Unexpected physical monitor in virtual session');
+        await checkReentry();
+        small.builtIn = true;
+        await checkReentry();
+        console.log('LUMA maximized mid-fade reentry OK');
         ext.settings.set_boolean('auto-hide',false);
         await wait(450);
         assert(small.shown,'Disabling window overlap hiding should reveal the bar');
+        assert(!small.compositing,'Ordinary desktop must not force compositing');
         ext.settings.reset('auto-hide');
         w.unmaximize(...maximizeArgs);
         await wait(430);
         w.make_fullscreen();
         await until(()=>small.m.inFullscreen && !small.shown);
         assert(small.m.inFullscreen && !small.shown,'Fullscreen app must initially cover the bar');
+        await checkReentry();
+        console.log('LUMA fullscreen mid-fade reentry OK');
         for (const offset of [280,480]) {
             const x = small.m.x+offset;
             await moveTo(x,small.m.y);
@@ -944,6 +1020,8 @@ export async function probe(ext) {
         }
         w.unmake_fullscreen();
         await wait(480);
+        small.builtIn = false;
+        small.syncCompositing();
         console.log('LUMA repeated fullscreen reveal and dismissal OK');
         console.log('LUMA placement and hide OK, new window support '+app.can_open_new_window());
         ext.activate(app,wide.m.index);

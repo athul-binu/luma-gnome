@@ -121,8 +121,11 @@ export default class Luma extends Extension {
             listen(global.workspace_manager, 'active-workspace-changed', () => this.queue());
             listen(this.tracker, 'tracked-windows-changed', () => this.queue());
             listen(this.favorites, 'changed', () => this.queue());
-            const updatePlayback = () => {
-                this.bars.forEach(bar => bar.updatePlaybackIndicator());
+            const updatePresentation = () => {
+                for (const bar of this.bars) {
+                    bar.updatePlaybackIndicator();
+                    bar.syncCompositing();
+                }
                 this.pane?.artworkBackdrop?.syncMotion();
             };
             const clearAlerts = () => {
@@ -132,7 +135,7 @@ export default class Luma extends Extension {
             listen(global.display,'in-fullscreen-changed',()=>{
                 if (this.notices.active?.bar.m.inFullscreen) this.notices.clear();
             });
-            listen(St.Settings.get(), 'notify::enable-animations', updatePlayback);
+            listen(St.Settings.get(), 'notify::enable-animations', updatePresentation);
             listen(this.notifications, 'changed::show-banners', ()=>{
                 clearAlerts();
                 this.status();
@@ -148,18 +151,18 @@ export default class Luma extends Extension {
                     this.close(true);
                     this.discardWidgets();
                 }
-                updatePlayback();
+                updatePresentation();
             });
             listen(Main.overview, 'showing', () => {
                 this.close(true);
                 this.monitoring();
                 clearAlerts();
-                updatePlayback();
+                updatePresentation();
             });
             listen(Main.overview, 'hidden', () => {
                 this.queue();
                 this.monitoring();
-                updatePlayback();
+                updatePresentation();
             });
             listen(this.interface, 'changed::clock-format', () => this.time());
             listen(Main.messageTray, 'source-added', () => this.watchSources());
@@ -298,7 +301,9 @@ export default class Luma extends Extension {
             return JSON.stringify({
                 version:this.metadata.version,
                 ready:!!this.feed.ready,
-                displays:meterLayout(this.bars,disabled),
+                displays:meterLayout(this.bars,disabled).map((display,i)=>({
+                    ...display,builtIn:this.bars[i].builtIn,compositing:this.bars[i].compositing,
+                })),
                 disabled,
                 docks:Main.extensionManager.getUuids().filter(id=>/dock|dash-to-panel/i.test(id) &&
                     Main.extensionManager.lookup(id)?.state===1),
@@ -474,11 +479,44 @@ export default class Luma extends Extension {
         for (const bar of this.bars) bar.destroy();
         this.bars = [];
         for (const monitor of Main.layoutManager.monitors) this.bars.push(new Bar(this, monitor));
+        this.identifyPanels();
         this.refreshTray();
         this.time();
         this.sync();
         this.status();
         this.monitoring();
+    }
+
+    identifyPanels() {
+        // Match physical connectors to Shell's logical monitors. The laptop
+        // need not be primary, and monitor indices can change on hotplug.
+        const bars = this.bars;
+        const manager = global.backend.get_monitor_manager();
+        const mark = connector => {
+            const index = manager.get_monitor_for_connector(connector);
+            const bar = bars.find(b=>b.m.index===index);
+            if (!bar) return;
+            bar.builtIn = true;
+            bar.syncCompositing();
+        };
+        if (manager.get_monitors) {
+            for (const monitor of manager.get_monitors() ?? [])
+                if (monitor.is_builtin() && monitor.is_active()) mark(monitor.get_connector());
+            return;
+        }
+        // GNOME 46 does not expose the physical monitor list in Mutter's GI API.
+        Gio.DBus.session.call('org.gnome.Mutter.DisplayConfig','/org/gnome/Mutter/DisplayConfig',
+            'org.gnome.Mutter.DisplayConfig','GetCurrentState',null,null,Gio.DBusCallFlags.NO_AUTO_START,
+            2500,null,(bus,result)=>{
+                try {
+                    const [,monitors] = bus.call_finish(result).deepUnpack();
+                    if (!this.live || bars!==this.bars) return;
+                    for (const [[connector],,props] of monitors)
+                        if (props['is-builtin']?.unpack()) mark(connector);
+                } catch (error) {
+                    if (this.live && bars===this.bars) console.warn('Luma display detection:',error.message);
+                }
+            });
     }
 
     queue() {
