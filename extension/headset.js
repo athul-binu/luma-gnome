@@ -46,6 +46,7 @@ export class HeadsetCard {
         });
         Main.layoutManager.addTopChrome(this.actor, {affectsStruts:false});
         this.motion = new ClockMotion(this);
+        this.motion.surface.restyle(this.feed, this.slot);
         this.anchor.opacity = 0;
         this.motion.open();
         this.timer = after(5500, () => {

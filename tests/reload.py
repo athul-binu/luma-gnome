@@ -48,6 +48,18 @@ def edit(path, before, after):
 wait_for(lambda: status()['hot_reload'] and status()['handover'])
 original = status()
 assert original['active'] and not original['pending']
+
+
+def verify_doctor():
+    rows = json.loads(subprocess.check_output([control,'doctor','--json'],timeout=12))
+    assert any(row['title']=='Readings helper' and row['state']=='ok' for row in rows), rows
+    displays = [row for row in rows if row['title'].startswith('Display ')]
+    assert len(displays)==3, rows
+    assert any('1366' in row['title'] and 'More' in row['detail'] for row in displays), displays
+    assert all(row['state']!='error' for row in rows)
+
+
+verify_doctor()
 subprocess.run(['gsettings', '--schemadir', target/'schemas', 'set',
                 'org.gnome.shell.extensions.luma', 'pill-height', '43'], check=True)
 entry = source/'extension.js'
@@ -121,6 +133,7 @@ data['version'] += 1
 meta.write_text(json.dumps(data))
 last = install()
 verify(3, 21)
+verify_doctor()
 assert last['running_version'] == last['installed_version'] == data['version'] and not last['pending']
 loader = project/'tools/loader.js'
 loader.write_text(loader.read_text() + '\n// Simulate a loader update.\n')

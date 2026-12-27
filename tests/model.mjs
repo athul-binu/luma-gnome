@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {activation,appList,capacity,demand,memorySize,overlap,parseAppointment,quotaWindows,search} from '../extension/model.js';
+import {activation,appList,capacity,demand,memorySize,meterLayout,overlap,parseAppointment,quotaWindows,search} from '../extension/model.js';
 const app = id => ({get_id:()=>id});
 const pins = Array.from({length:10},(_,i)=>app('pin'+i));
 const win = monitor => ({get_monitor:()=>monitor});
@@ -44,6 +44,13 @@ assert.deepEqual(capacity(1366).metrics,['cpu']);
 assert.deepEqual(demand(bars,'display'),['displays']);
 assert.deepEqual(demand(bars,'usage'),['claude','codex']);
 assert.deepEqual(demand([{shown:true,metrics:['codex','claude'],ai:{visible:false}}],null),[]);
+assert.deepEqual(meterLayout([
+    {shown:false,m:{width:2732},scale:2,metrics:['cpu']},
+    {shown:true,m:{width:1920},scale:1,metrics:['cpu','ram','codex','claude'],ai:{visible:false}},
+],['gpu']),[
+    {width:1366,hidden:true,visible:['cpu'],overflow:['ram','claude','codex']},
+    {width:1920,hidden:false,visible:['cpu','ram'],overflow:['claude','codex']},
+]);
 assert.deepEqual(demand(bars,'stats','gpu'),['cpu','gpu','ram']);
 assert.deepEqual(demand(bars,'stats','cpu'),['cores','cpu','gpu','ram','top-cpu']);
 assert.deepEqual(demand(bars,'stats','ram'),['cpu','gpu','ram','top-ram']);

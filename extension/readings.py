@@ -16,7 +16,11 @@ import dbus
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
-import psutil
+try:
+    import psutil
+except (ImportError, OSError):
+    # A package removed after installation must not take down unrelated widgets.
+    psutil = None
 from earbuds import Headsets
 from claude_usage import CONNECTION, claude
 
@@ -134,6 +138,11 @@ def process_memory():
     return rank_processes(groups)
 
 
+def disk_usage():
+    usage = shutil.disk_usage(Path.home())
+    return round(100 * usage.used / (usage.used + usage.free))
+
+
 def memory():
     mem = psutil.virtual_memory()
     return round(mem.percent), dict(total=mem.total, available=mem.available)
@@ -237,7 +246,7 @@ class Readings(dbus.service.Object):
                         'top': lambda: [process_cpu(), process_memory()],
                         'ip': addresses, 'codex': codex, 'claude': claude,
                         'displays': displays, 'gpu': self.gpu.read,
-                        'disk': lambda: round(psutil.disk_usage(str(Path.home())).percent)}
+                        'disk': disk_usage}
         super().__init__(bus, PATH)
         self.name = dbus.service.BusName(NAME, bus, do_not_queue=True)
         self.watch = bus.watch_name_owner(owner, lambda current: None if current else loop.quit())
@@ -306,6 +315,15 @@ class Readings(dbus.service.Object):
         self.timers.pop(key, None)
         if key not in self.enabled or key in self.busy:
             return False
+        global psutil
+        if psutil is None and key in ('cpu','cores','ram','top','top-cpu','top-ram','ip'):
+            try:
+                # A user can repair the package while the rest of Luma stays live.
+                import psutil
+            except (ImportError, OSError):
+                self.publish(key, None)
+                self.schedule(key,30)
+                return False
         if key == 'codex' and self.usage_cache:
             expiry, timestamp, data = self.usage_cache
             remaining = expiry - time.monotonic()
@@ -315,7 +333,13 @@ class Readings(dbus.service.Object):
                 return False
         if key in ('cpu', 'cores'):
             per_cpu = key == 'cores'
-            times = psutil.cpu_times(percpu=per_cpu)
+            try:
+                times = psutil.cpu_times(percpu=per_cpu)
+            except (OSError, psutil.Error):
+                self.cpu_base.pop(key,None)
+                self.publish(key,None)
+                self.schedule(key,12)
+                return False
             now = [cpu_totals(t) for t in times] if per_cpu else cpu_totals(times)
             previous = self.cpu_base.get(key)
             self.cpu_base[key] = now

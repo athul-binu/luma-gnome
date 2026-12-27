@@ -815,7 +815,8 @@ export class Pane {
                 const count=data?.length ?? 0;
                 const group=coreGroupSize(count);
                 coreLabel.text=count ? count+(count===1?' logical CPU':' logical CPUs') : 'Logical CPU load';
-                coreCaption.text=count ? (group>1 ? 'Peak per group of '+group : 'Current load') : 'Measuring…';
+                coreCaption.text=count ? (group>1 ? 'Peak per group of '+group : 'Current load') :
+                    data===null || this.feed.retries ? 'See Diagnostics' : 'Measuring…';
                 cores.queue_repaint();
             }
         };
@@ -851,7 +852,7 @@ export class Pane {
             const info=detail();
             name.text=info?.device || 'NVIDIA graphics';
             usage.text=reading(this.feed,'gpu');
-            state.text=value===null ? 'Utilization unavailable' :
+            state.text=value===null || this.feed.retries ? 'Unavailable · See Diagnostics' :
                 value===undefined ? 'Measuring utilization…' : 'GPU utilization';
             dial.visible=activity.visible=graph.visible=value!==null;
             if (graph.visible) {
@@ -894,7 +895,7 @@ export class Pane {
             used.text=memorySize(info?.total-info?.available);
             available.text=memorySize(info?.available);
             total.text=Number.isFinite(info?.total) ? memorySize(info.total)+' total' :
-                value===null ? 'Capacity unavailable' : 'Measuring capacity…';
+                value===null || this.feed.retries ? 'Unavailable · See Diagnostics' : 'Measuring capacity…';
             ratio.text=Number.isFinite(value) ? value+'% in use' : '';
             meter.queue_repaint();
         };
@@ -1032,7 +1033,7 @@ export class Pane {
         const data = this.feed.readings.get(key);
         const rows = quotaWindows(data?.value);
         const now = Math.floor(Date.now()/1000);
-        const signature = JSON.stringify([rows,Math.floor(now/60),this.owner.clock24,!!data,data?.metrics?.connected]);
+        const signature = JSON.stringify([rows,Math.floor(now/60),this.owner.clock24,!!data,data?.metrics?.connected,!!this.feed.retries]);
         if (provider.signature === signature) return;
         provider.signature = signature;
         details.destroy_all_children();
@@ -1043,7 +1044,10 @@ export class Pane {
                 const state = data.metrics?.connected ? 'Waiting for Claude Code usage' : 'Connect Claude Code in Widgets';
                 this.action(state,'preferences-system-symbolic',
                     ()=>this.preferences(),go,details);
-            } else details.add_child(label(data ? 'Usage unavailable' : 'Checking usage…','lu-caption'));
+            } else if (data || this.feed.retries) {
+                this.action('Check Luma settings → Diagnostics','dialog-information-symbolic',
+                    ()=>this.preferences(),go,details);
+            } else details.add_child(label('Checking usage…','lu-caption'));
             return;
         }
         const left = Math.max(0,100-rows[0].used);

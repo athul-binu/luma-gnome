@@ -21,10 +21,68 @@ from PIL import Image
 import session
 import claude_usage
 import claude_connect
+import doctor
 from gi.repository import Gio
 
 
 class ReadingsTests(unittest.TestCase):
+    def test_doctor_optional_and_required(self):
+        real_import = doctor.importlib.import_module
+        def missing(module):
+            if module in ('PIL.Image','psutil'):
+                raise ImportError()
+            return real_import(module)
+        with patch.object(doctor.importlib,'import_module',side_effect=missing), \
+                patch.object(doctor.subprocess,'check_output',return_value='GNOME Shell 50.1'):
+            rows = doctor.dependencies()
+        states = {r['package']:r['state'] for r in rows}
+        self.assertEqual(states['python3-psutil'],'error')
+        self.assertEqual(states['python3-pil'],'warning')
+        self.assertNotIn('unexpected',doctor.missing_packages(rows+[{'package':'unexpected'}]))
+
+    def test_preflight_leaves_existing_install_alone(self):
+        installer = Path(__file__).resolve().parents[1]/'tools/install.py'
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)/'gnome-shell/extensions'/doctor.UUID
+            target.mkdir(parents=True)
+            (target/'.luma-installed').touch()
+            (target/'metadata.json').write_text('original')
+            env = dict(os.environ,HOME=directory,XDG_DATA_HOME=directory,XDG_STATE_HOME=directory)
+            for flags in ([],['--check'],['--install-deps']):
+                result = subprocess.run(['/usr/bin/python3','-BS',installer,*flags],env=env,
+                                        capture_output=True,text=True,stdin=subprocess.DEVNULL,timeout=12)
+                self.assertNotEqual(result.returncode,0)
+                self.assertIn('python3-gi',result.stdout)
+                self.assertIn('python3-psutil',result.stdout)
+                self.assertNotIn('Traceback',result.stderr)
+                self.assertEqual((target/'metadata.json').read_text(),'original')
+                self.assertFalse((Path(directory)/'.local/bin/luma-desktop').exists())
+
+    def test_doctor_codex_and_layout(self):
+        live = dict(hasCodex=False,disabled=['gpu'],
+                    displays=[dict(width=1366,hidden=False,visible=['cpu'],overflow=['ram','codex'])])
+        with patch.object(doctor.shutil,'which',return_value='/test/bin/codex'):
+            self.assertIn('GNOME cannot find',doctor.codex_check(live)['detail'])
+        self.assertEqual(doctor.codex_check(dict(hasCodex=True,codex='unavailable'))['state'],'warning')
+        self.assertEqual(doctor.codex_check(dict(codex='available'))['state'],'ok')
+        switches, display = doctor.layout_rows(live)
+        self.assertIn('GPU',switches['detail'])
+        self.assertIn('More due to space: Memory, Codex',display['detail'])
+        self.assertNotIn('GPU',display['detail'])
+
+    def test_readings_without_psutil(self):
+        o = self.service()
+        o.enabled = {'cpu','ram','codex'}
+        o.usage_cache = (time.monotonic()+60,123,[{'used':17}])
+        with patch.object(r,'psutil',None), patch.dict(sys.modules,{'psutil':None}):
+            o.run('cpu')
+            o.publish.assert_called_with('cpu',None)
+            o.schedule.assert_called_with('cpu',30)
+            o.run('ram')
+            o.publish.assert_called_with('ram',None)
+            o.run('codex')
+            o.publish.assert_called_with('codex',[{'used':17}],123)
+
     def test_tvm_forecast(self):
         hours = [f'2026-12-27T{n:02}:00' for n in range(24)] + ['2026-12-28T00:00']
         reply = {'current': {'time':'2026-12-27T23:45','temperature_2m':26},

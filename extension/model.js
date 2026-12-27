@@ -43,14 +43,26 @@ export function capacity(width, scale = 1, ratio = 1) {
     return {slots, metrics, compact: side < 438};
 }
 
+export function meterVisible(bar, key) {
+    const pill = quotaKeys.includes(key) ? bar.ai : bar.stats?.[key];
+    return bar.metrics.includes(key) && pill?.visible !== false;
+}
+
+export function meterLayout(bars, disabled) {
+    const enabled = ['cpu','ram','gpu',...quotaKeys].filter(key=>!disabled.includes(key));
+    return bars.map(bar=>({
+        width:Math.round(bar.m.width/bar.scale),
+        hidden:!bar.shown,
+        visible:enabled.filter(key=>meterVisible(bar,key)),
+        overflow:enabled.filter(key=>!meterVisible(bar,key)),
+    }));
+}
+
 export function demand(bars, panel, metric) {
     const values = new Set();
     for (const bar of bars) {
         if (!bar.shown) continue;
-        for (const key of bar.metrics) {
-            const pill = quotaKeys.includes(key) ? bar.ai : bar.stats?.[key];
-            if (pill?.visible !== false) values.add(key);
-        }
+        for (const key of bar.metrics) if (meterVisible(bar,key)) values.add(key);
     }
     if (panel === 'more') for (const key of ['cpu', 'gpu', 'ram', ...quotaKeys, 'disk', 'ip']) values.add(key);
     if (panel === 'stats') {

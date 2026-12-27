@@ -1,5 +1,11 @@
 # Luma verification
 
+## Version 33 diagnostics
+
+The installer was tested with the system Python modules hidden. It stopped before altering an existing installation and printed package names. A simulated confirmation exercised the restricted Ubuntu package list and restart path with a mock package manager. Testing did not install or remove system packages.
+
+The isolated Shell 50.1 reload test verified that the doctor command detected the running helper and all three displays before and after an update. The GTK preferences test opened Diagnostics, rechecked without duplicating rows, and copied the report. The live desktop updated from v32 to v33 and reported the actual bar layout, including usage widgets moved to More on a 1366 px display. The NVIDIA test used the local driver. The checks do not log into Codex or query a new quota.
+
 ## Version 32 bar layout
 
 At 100% scaling, the 1920 px GNOME Shell 50.1 test matched the approved preview with a 162 × 35 px clock, 176 px memory, 116 px CPU and GPU, 131 px combined weather and battery, and 205 px AI usage. Measurements used the same sample values as the preview. The 1366 px test kept the combined weather pill and CPU beside the clock. Text length, display scaling and available space can change the widths.

@@ -65,6 +65,26 @@ During playback the center shows artwork, title, a moving playback indicator and
 
 The helper loads local JPEG, PNG or WebP covers and recognized Spotify image IDs over HTTPS from i.scdn.co. It sends no credentials or song titles and follows no redirects. It caches up to three small covers in memory. Image downloads have a 4 MiB limit, and decoded covers are limited to 12 megapixels. The version 2 image features require system Python Pillow. No music is downloaded.
 
+## Checking missing widgets
+
+Open **More → Luma settings → Diagnostics** or run `~/.local/bin/luma-desktop doctor` from the affected GNOME session. **Recheck** refreshes the results and **Copy report** copies a summary for troubleshooting. The report contains display sizes and widget states, without account identifiers, paths, clipboard contents or usage values.
+
+- **Bar layout** shows switches that are off and which widgets moved to **More** on each screen. A hidden bar can pause readings.
+- **Readings** checks local CPU and memory counters, NVIDIA utilization and whether GNOME can find the Codex CLI. The check uses existing Codex readings when available and makes no account request. If the CLI is found but no limits arrive, check `codex login status` and the profile used by Luma. AMD and Intel GPU readings remain unsupported.
+- **System** lists the core packages and suggests a repair command if one is missing. The shared readings helper needs D-Bus. If psutil disappears after installation, the affected readings retry every 30 seconds while requested. Codex, GPU and weather can keep working.
+
+From the extracted Luma directory, run a standalone check before installation. This also works when the installed copy predates Diagnostics.
+
+```sh
+env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py --check
+```
+
+For an Ubuntu package repair followed by installation, run the command below as your regular user. It lists the missing packages and asks for confirmation before invoking the system package manager. It never installs GPU drivers or account tools.
+
+```sh
+env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py --install-deps
+```
+
 ## Updates and recovery
 
 On first install or when upgrading from v28 or earlier, sign out and back in once to start the v29 loader. For later updates, run the installer from the updated Luma directory in your unlocked session.
@@ -132,7 +152,7 @@ The helper uses the Codex CLI app server to request account rate limits using th
 
 ## Build and tests
 
-Run these from the Luma directory. The installer targets the signed-in user. It checks the Shell version and refuses to replace an unrelated extension. No administrator installation is required.
+Run these from the Luma directory. The installer targets the signed-in user. It checks core dependencies before replacing any files, refuses to replace an unrelated extension and leaves system packages alone by default.
 
 ```sh
 npm test
@@ -144,7 +164,7 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py
 
 The test session uses a private home directory, bus, settings, clipboard and three virtual monitors. It launches a GTK fixture and sends input only to the isolated compositor. It prints a private temporary directory containing logs and screenshots. Treat those recordings as local diagnostic data because some panels display network addresses. The test probe is excluded from installation. The stress mode repeats the open, interrupted close, reopen and close sequence 30 times per display.
 
-GNOME Shell 46 or 50, GJS, GLib tools, and system Python with PyGObject, dbus-python, Pillow and psutil are needed. The test harness also uses GTK 3, Node.js, Diodon schemas and Ubuntu Dock. Optional integrations include ddcutil, NVIDIA NVML, Chrome, Spotify, GNOME Clocks and Codex.
+GNOME Shell 46 or 50, GJS, GLib tools, UPower bindings and system Python with PyGObject, dbus-python and psutil are needed. Pillow enables artwork and wallpaper sampling. The test harness uses Pillow, GTK 3, Node.js, Diodon schemas and Ubuntu Dock. Optional integrations include ddcutil, NVIDIA NVML, Chrome, Spotify, GNOME Clocks and Codex.
 
 See [verification notes](VERIFICATION.md) for test coverage and remaining physical-device checks.
 

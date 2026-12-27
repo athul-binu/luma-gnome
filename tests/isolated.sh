@@ -110,6 +110,11 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 directory = Path(sys.argv[1])
+with Image.open(directory / 'headset.png') as headset:
+    # The capture has a 42 px margin. Sample the empty inset to the left of the artwork.
+    y = headset.height // 2
+    if headset.getpixel((50, y)) == headset.getpixel((20, y)):
+        raise SystemExit('Headset card is transparent over the solid test wallpaper')
 for name in ('ember','tide','lagoon','iris','juniper','obsidian'):
     with Image.open(directory / f'mesh-{name}.png') as panel, Image.open(
             Path(os.environ['ROOT']) / 'extension/assets' / f'mesh-{name}.png') as source:

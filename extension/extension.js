@@ -15,7 +15,7 @@ import {soundOutputs} from './audio.js';
 import {HeadsetCard} from './headset.js';
 import {History} from './history.js';
 import {Pane} from './pane.js';
-import {activation, demand} from './model.js';
+import {activation, demand, meterLayout, quotaKeys} from './model.js';
 import {after, cancel, connect, dispose, Feed, launch} from './support.js';
 
 const NORMAL = Shell.ActionMode.NORMAL;
@@ -210,6 +210,7 @@ export default class Luma extends Extension {
             this.queueMedia();
             this.bind();
             this.hidePanel();
+            this.exportDiagnostics();
             const banner = Main.messageTray._bannerBin;
             if (banner) {
                 const alignment = Main.messageTray.bannerAlignment;
@@ -237,6 +238,29 @@ export default class Luma extends Extension {
             this.disable(!!previous);
             throw e;
         }
+    }
+
+    exportDiagnostics() {
+        // A read-only snapshot. No account identifiers, notification content,
+        // clipboard data, paths or resource values leave the Shell here.
+        const xml = `<node><interface name="org.gnome.Shell.Extensions.LumaDiagnostics">
+            <method name="Status"><arg type="s" direction="out"/></method>
+        </interface></node>`;
+        const endpoint = Gio.DBusExportedObject.wrapJSObject(xml, {Status:()=>{
+            const disabled = ['cpu','ram','gpu',...quotaKeys].filter(key=>!this.settings.get_boolean('show-'+key));
+            const codex = this.feed.get('codex');
+            return JSON.stringify({
+                version:this.metadata.version,
+                ready:!!this.feed.ready,
+                displays:meterLayout(this.bars,disabled),
+                disabled,
+                hasCodex:!!GLib.find_program_in_path('codex') ||
+                    GLib.file_test(GLib.get_home_dir()+'/.local/bin/codex',GLib.FileTest.IS_EXECUTABLE),
+                codex:codex?.length ? 'available' : codex === null ? 'unavailable' : 'idle',
+            });
+        }});
+        endpoint.export(Gio.DBus.session,'/org/gnome/Shell/Extensions/LumaDiagnostics');
+        this.cleanup.push(()=>endpoint.unexport());
     }
 
     hidePanel() {

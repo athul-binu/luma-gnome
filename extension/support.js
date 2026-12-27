@@ -121,6 +121,7 @@ export class Feed {
                 this.ready = true;
                 this.retries = 0;
                 this.sync();
+                update(null);
                 for (const key of this.visuals.keys()) this.sendVisual(key);
             },
             () => {
@@ -145,6 +146,7 @@ export class Feed {
                 this.child = null;
                 if (!this.closed) {
                     this.retries = (this.retries || 0) + 1;
+                    this.update(null);
                     this.retry = after(Math.min(60000, 1000 * 2 ** Math.min(6, this.retries)), () => {
                         this.retry = 0;
                         this.start();

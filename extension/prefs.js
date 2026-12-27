@@ -32,6 +32,81 @@ function backgroundPicker(settings, dir) {
     return grid;
 }
 
+function diagnosticsPage(tab, path) {
+    const header = new Adw.PreferencesGroup({title:'Widget diagnostics',
+        description:'Checks run locally. The report excludes account details, usage values and personal files.'});
+    tab.add(header);
+    const controls = new Adw.ActionRow({title:'Checking…'});
+    const run = new Gtk.Button({label:'Recheck',valign:Gtk.Align.CENTER});
+    const copy = new Gtk.Button({label:'Copy report',valign:Gtk.Align.CENTER,sensitive:false});
+    controls.add_suffix(copy);
+    controls.add_suffix(run);
+    header.add(controls);
+    const icons = {ok:'object-select-symbolic',info:'dialog-information-symbolic',
+        warning:'dialog-warning-symbolic',error:'dialog-error-symbolic'};
+    let groups = [], report = '', busy = false;
+    function render(rows) {
+        groups.forEach(group=>tab.remove(group));
+        groups = [];
+        const byName = new Map();
+        for (const {group,title,state,detail} of rows) {
+            if (!byName.has(group)) {
+                const section = new Adw.PreferencesGroup({title:group});
+                tab.add(section);
+                groups.push(section);
+                byName.set(group,section);
+            }
+            const row = new Adw.ActionRow({title,subtitle:detail,use_markup:false});
+            const icon = new Gtk.Image({icon_name:icons[state],tooltip_text:state});
+            if (state !== 'info') icon.add_css_class(state === 'ok' ? 'success' : state);
+            row.add_prefix(icon);
+            byName.get(group).add(row);
+        }
+        const issues = rows.filter(r=>['warning','error'].includes(r.state)).length;
+        controls.title = issues ? (issues === 1 ? '1 issue' : issues+' issues') : 'Checks complete';
+        report = rows.map(r=>'['+r.state.toUpperCase()+'] '+r.title+' — '+r.detail).join('\n');
+        copy.sensitive = true;
+    }
+    async function refresh() {
+        if (busy) return;
+        busy = true;
+        run.sensitive = copy.sensitive = false;
+        controls.title = 'Checking…';
+        copy.label = 'Copy report';
+        try {
+            const out = await runHelper(path+'/doctor.py','--json',true);
+            render(JSON.parse(out));
+        } catch {
+            render([{group:'System',title:'Could not run diagnostics',state:'error',
+                detail:'Run ~/.local/bin/luma-desktop doctor in Terminal. Check that /usr/bin/python3 is available.'}]);
+        } finally {
+            run.sensitive = true;
+            busy = false;
+        }
+    }
+    copy.connect('clicked',()=>{
+        copy.get_clipboard().set(report);
+        copy.label = 'Copied';
+    });
+    run.connect('clicked',refresh);
+    tab.connect('map',refresh);
+}
+
+async function runHelper(path,action,allowReport=false) {
+    const launcher = new Gio.SubprocessLauncher({flags:Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE});
+    launcher.unsetenv('LD_LIBRARY_PATH');
+    const process = launcher.spawnv(['/usr/bin/python3','-B',path,action]);
+    const [,out,error] = await new Promise((resolve,reject)=>{
+        process.communicate_utf8_async(null,null,(proc,res)=>{
+            try { resolve(proc.communicate_utf8_finish(res)); }
+            catch (err) { reject(err); }
+        });
+    });
+    // doctor exits with status 1 for missing dependencies and still returns a report.
+    if (!process.get_successful() && !(allowReport && out)) throw new Error(error.trim());
+    return out;
+}
+
 export default class LumaPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
@@ -91,15 +166,7 @@ export default class LumaPreferences extends ExtensionPreferences {
         const configure = async action => {
             link.sensitive = false;
             try {
-                const process = Gio.Subprocess.new(['/usr/bin/python3','-B',this.path+'/claude_connect.py',action],
-                    Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
-                const [,out,error] = await new Promise((resolve,reject)=>{
-                    process.communicate_utf8_async(null,null,(proc,res)=>{
-                        try { resolve(proc.communicate_utf8_finish(res)); }
-                        catch (err) { reject(err); }
-                    });
-                });
-                if (!process.get_successful()) throw new Error(error.trim());
+                const out = await runHelper(this.path+'/claude_connect.py',action);
                 connected = out.trim() === 'connected';
                 link.label = connected ? 'Disconnect' : 'Connect';
                 integration.subtitle = connected ? 'Start a new Claude Code session for updates. Disconnect to restore the previous command.' :
@@ -150,5 +217,6 @@ export default class LumaPreferences extends ExtensionPreferences {
         toggle(interaction,'hover-today','Open Today on hover');
         toggle(interaction,'hover-previews','Show window previews on hover');
         toggle(interaction,'focus-blur','Blur content as the center pill opens');
+        diagnosticsPage(page('Diagnostics','dialog-information-symbolic'),this.path);
     }
 }
