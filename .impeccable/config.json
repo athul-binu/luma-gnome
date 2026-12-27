@@ -1,0 +1,24 @@
+{
+  "detector": {
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "bear sans ui",
+        "files": [
+          "extension/stylesheet.css"
+        ],
+        "createdAt": "2026-12-27T07:54:49.577Z",
+        "reason": "Bear Sans UI is the GNOME extension body font documented in README.md and THIRD_PARTY.md. DESIGN.md covers the showcase website."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "bear sans ui heading",
+        "files": [
+          "extension/stylesheet.css"
+        ],
+        "createdAt": "2026-12-27T07:54:49.587Z",
+        "reason": "Bear Sans UI Heading is the GNOME extension heading font documented in README.md and THIRD_PARTY.md. DESIGN.md covers the showcase website."
+      }
+    ]
+  }
+}
