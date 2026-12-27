@@ -2,13 +2,16 @@
 .lu-bar, .lu-panel {
     font-family: "Bear Sans UI"; color: #f8f9ff; font-size: 14px; font-weight: 500;
 }
-.lu-rail { spacing: 6px; }
+.lu-rail { spacing: 7px; }
 .lu-island, .lu-clock, .lu-stat {
     background-color: rgba(13,14,20,.96); border-radius: 23px;
     border: none; padding: 3px 6px;
     box-shadow: none;
 }
-.lu-clock { padding: 1px 9px; font-size: 15px; font-weight: 700; }
+.lu-clock { padding: 0 14px; font-size: 15px; font-weight: 800; }
+.lu-clock.narrow { padding: 0 6px; }
+.lu-clock.narrow .lu-caption { font-size: 13px; }
+.lu-clock.narrow .lu-row { spacing: 6px; }
 .lu-clock.twelve-hour { padding: 1px 6px; font-size: 14px; }
 .lu-clock.twelve-hour .lu-caption { font-size: 12px; }
 .lu-clock.twelve-hour .lu-row { spacing: 6px; }
@@ -17,7 +20,7 @@
 .lu-art { border-radius: 7px; background-color: rgba(227,237,255,.10); color: #bde5fd; }
 .lu-cover-large { border-radius: 13px; }
 .lu-track { color: #f8f9ff; font-size: 14px; font-weight: 600; }
-.lu-clock .lu-caption { color: #c1c4d1; font-size: 13px; font-weight: 500; }
+.lu-clock .lu-caption { color: #c1c4d1; font-size: 14px; font-weight: 700; }
 .lu-app, .lu-mini { border-radius: 16px; padding: 0 5px; transition-duration: 100ms; }
 .lu-mini .lu-row { spacing: 6px; }
 .lu-app:focus, .lu-app:hover, .lu-mini:hover, .lu-mini:focus { background-color: rgba(212,227,255,.15); }
@@ -25,10 +28,38 @@
 .lu-app.current { background-color: rgba(205,218,255,.14); }
 .lu-dot { height: 3px; width: 5px; border-radius: 2px; background-color: #a7b3c6; }
 .lu-dot.current { background-color: #a9d6ff; width: 13px; }
-.lu-stat { font-size: 13px; font-weight: 700; padding: 0 9px; }
+.lu-stat { font-size: 15px; font-weight: 800; padding: 0 12px; }
 .lu-stat.lu-reading { padding: 0; }
-.lu-stat .lu-row { spacing: 4px; }
-.lu-read { min-width: 35px; text-align: center; }
+.lu-stat .lu-row { spacing: 7px; }
+.lu-stat .lu-weather-status { spacing: 6px; }
+.lu-weather-gauge { padding-left: 6px; }
+.lu-stat .lu-ai-row { spacing: 13px; }
+.lu-ai-value { min-width: 32px; }
+.lu-gb { font-size: 14px; font-weight: 700; color: rgba(248,249,255,.65); }
+.lu-panel-body.lu-ai-panel {
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(26,30,35,.98);
+    background-gradient-end: rgba(0,0,0,.99);
+    border-radius: 22px; padding: 14px 16px 18px; spacing: 13px;
+}
+.lu-ai-title { color: #a8aaad; font-size: 13px; font-weight: 600; }
+.lu-stack.lu-ai-list { spacing: 20px; }
+.lu-ai-section { spacing: 11px; }
+.lu-ai-link { border-radius: 8px; }
+.lu-ai-link:hover, .lu-ai-link:focus { background-color: rgba(255,255,255,.09); }
+.lu-ai-name { font-size: 15px; font-weight: 700; }
+.lu-ai-badge {
+    font-size: 12px; font-weight: 600; color: #d7d8d9; border-radius: 8px;
+    padding: 4px 8px; background-color: rgba(255,255,255,.08);
+}
+.lu-ai-lines { spacing: 9px; }
+.lu-ai-lines .lu-row { spacing: 6px; }
+.lu-ai-limit, .lu-ai-muted { font-size: 13px; font-weight: 600; }
+.lu-ai-muted, .lu-ai-note { color: #acadb1; }
+.lu-ai-note { font-size: 12px; }
+.lu-ai-left { font-size: 16px; font-weight: 700; }
+.lu-ai-unit { color: #b4b6ba; font-size: 9px; font-weight: 700; }
+.lu-read { min-width: 31px; text-align: center; }
 .lu-value { font-weight: 700; color: #ecf0ff; }
 .lu-row { spacing: 9px; }
 .lu-stack { spacing: 8px; }
@@ -43,6 +74,10 @@
 .lu-home .lu-side { padding: 6px; }
 .lu-home .lu-kicker { color: #cad6e9; }
 .lu-idle .lu-city, .lu-idle .lu-btn { background-color: rgba(3,4,14,.43); }
+.lu-idle .lu-sky {
+    background-gradient-start: rgba(234,245,255,.15);
+    background-gradient-end: rgba(220,245,255,.065);
+}
 .lu-home .lu-city { padding: 10px 12px; }
 .lu-home .lu-legend { color: #d1cfdb; }
 .lu-home .lu-btn:hover, .lu-home .lu-btn:focus { background-color: rgba(193,213,249,.16); }
@@ -165,15 +200,22 @@
 .lu-week { spacing: 2px; }
 .lu-weekday, .lu-day { width: 34px; text-align: center; }
 .lu-weekday { font-size: 11px; color: #b8c2df; }
-.lu-day { border-radius: 11px; padding: 4px 0 0; color: #f3f5ff; }
+.lu-day { color: #f3f5ff; }
+.lu-day-face { height: 24px; border-radius: 12px; }
 .lu-day.other { color: #8e90a0; }
-.lu-day.today { color: #91d6ff; background-color: rgba(108,190,241,.14); }
-.lu-day.selected { background-color: #9bdcff; color: #0d1e34; }
+.lu-day.today .lu-day-face { color: #91d6ff; background-color: rgba(108,190,241,.14); }
+.lu-day.selected .lu-day-face { background-color: #9bdcff; color: #0d1e34; }
+.lu-mesh-ember .lu-day.selected .lu-day-face { background-color: #ffd19c; }
+.lu-mesh-tide .lu-day.selected .lu-day-face { background-color: #94efd9; }
+.lu-mesh-lagoon .lu-day.selected .lu-day-face { background-color: #93edff; }
+.lu-mesh-iris .lu-day.selected .lu-day-face { background-color: #e2bcff; }
+.lu-mesh-juniper .lu-day.selected .lu-day-face { background-color: #daf19e; }
+.lu-mesh-obsidian .lu-day.selected .lu-day-face { background-color: #dde5f9; }
 .lu-day-number { font-size: 13px; font-weight: 700; }
-.lu-event-dots { font-size: 9px; height: 11px; color: #79d6ff; }
-.lu-day.selected .lu-event-dots { color: #15456a; }
+.lu-event-dots { font-size: 9px; height: 9px; color: #a8dcff; }
+.lu-day.selected .lu-event-dots { color: #f5f6ff; }
 .lu-day-arrow { padding: 6px 9px; border-radius: 10px; }
-.lu-day:hover, .lu-day:focus, .lu-day-arrow:hover, .lu-day-arrow:focus {
+.lu-day:hover .lu-day-face, .lu-day:focus .lu-day-face, .lu-day-arrow:hover, .lu-day-arrow:focus {
     box-shadow: inset 0 0 0 1px rgba(207,230,255,.75);
 }
 .lu-week-open:hover .lu-day-title { color: #a8dfff; }

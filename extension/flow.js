@@ -3,12 +3,13 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
+import UPower from 'gi://UPowerGlib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 import {getInputSourceManager} from 'resource:///org/gnome/shell/ui/status/keyboard.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {soundOutputs} from './audio.js';
-import {rounded} from './design.js';
+import {batteryReading,rounded} from './design.js';
 import {after, animate, box, button, cancel, center, icon, label, launch, row} from './support.js';
 
 const connections = {
@@ -84,7 +85,7 @@ function shellControls(quick) {
         wifi:network?._wirelessToggle, wired:network?._wiredToggle, tether:network?._btToggle,
         vpn:network?._vpnToggle, mobile:network?._modemToggle, bluetooth:first(quick._bluetooth),
         airplane:first(quick._rfkill), dark:first(quick._darkMode), night:first(quick._nightLight),
-        profiles:first(quick._powerProfiles), battery:quick._system?._systemItem?.powerToggle,
+        profiles:first(quick._powerProfiles),
     };
 }
 
@@ -138,6 +139,7 @@ export class Flow {
 
     destroy() {
         this.pending = cancel(this.pending);
+        this.syncBattery = null;
         this.listeners?.destroy();
         this.listeners = null;
     }
@@ -184,7 +186,10 @@ export class Flow {
         const header = box('lf-head');
         this.host.add_child(header);
         this.controls = shellControls(this.quick);
-        const theme = ()=>selected(this.pane.actor,this.owner.interface.get_string('color-scheme') !== 'prefer-dark');
+        const theme = ()=>{
+            selected(this.pane.actor,this.owner.interface.get_string('color-scheme') !== 'prefer-dark');
+            this.syncBattery?.();
+        };
         this.pane.actor.add_style_class_name('lf-panel');
         theme();
         this.watch(this.owner.interface,'changed::color-scheme',theme);
@@ -240,22 +245,31 @@ export class Flow {
         const badge = label(name.charAt(0).toUpperCase(),'lf-avatar',{x_align:center});
         const avatar = new St.Bin({style_class:'lf-avatar-disc',child:badge,y_align:center});
         const info = box('lf-lines',true,{...flex,y_align:center});
-        const battery = this.controls.battery;
         const status = single('Power settings','lf-sub');
-        const cell = icon('battery-full-symbolic',16);
-        cell.add_style_class_name('lf-cell');
-        const sync = ()=>{
-            const percent = battery?.title;
-            const state = battery?._proxy?.State;
-            cell.visible = !!battery?.visible;
-            if (battery?.gicon) cell.gicon = battery.gicon;
-            const caption = ({1:'Charging',2:'On battery',4:'Charged',5:'Plugged in'})[state];
-            status.text = battery?.visible && percent ? [percent,caption].filter(Boolean).join(' · ') : 'Power settings';
+        const cell = new St.Bin({y_align:center});
+        let lastReading;
+        this.syncBattery = ()=>{
+            const {batteryPercent:percent,batteryPlugged:plugged,batteryState:state} = this.pane.bar;
+            const light = this.pane.actor.has_style_class_name('on');
+            const key = [percent,plugged,state,light].join('/');
+            if (lastReading === key) return;
+            lastReading = key;
+            cell.child?.destroy();
+            cell.visible = Number.isFinite(percent);
+            if (!cell.visible) {
+                status.text = 'Power settings';
+                return;
+            }
+            cell.child = batteryReading(percent,plugged,light);
+            let caption = 'On battery';
+            if (plugged) {
+                if (state === UPower.DeviceState.CHARGING) caption = 'Charging';
+                else if (state === UPower.DeviceState.FULLY_CHARGED) caption = 'Charged';
+                else caption = 'Plugged in';
+            }
+            status.text = '· '+caption;
         };
-        this.watch(battery,'notify::title',sync);
-        this.watch(battery,'notify::visible',sync);
-        this.watch(battery,'notify::gicon',sync);
-        sync();
+        this.syncBattery();
         info.add_child(single(name,'lf-name'));
         const line = row(cell,status);
         line.add_style_class_name('lf-charge');

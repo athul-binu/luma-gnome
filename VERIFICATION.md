@@ -1,5 +1,25 @@
 # Luma verification
 
+## Version 32 bar layout
+
+At 100% scaling, the 1920 px GNOME Shell 50.1 test matched the approved preview with a 162 × 35 px clock, 176 px memory, 116 px CPU and GPU, 131 px combined weather and battery, and 205 px AI usage. Measurements used the same sample values as the preview. The 1366 px test kept the combined weather pill and CPU beside the clock. Text length, display scaling and available space can change the widths.
+
+The test simulated a battery at 84%, an AC connection at the same percentage, battery removal, and fallback to the network pill with weather turned off. The RAM check showed 27.0 GB for 32 billion total bytes and 5 billion available bytes. A separate run used 18 pinned apps, a full battery, a negative temperature, tray controls and 99+ notices at 32 px / 90%, 35 px / 98% and 48 px / 110%. The clock stayed clear of both sides and its time and date fit at all three sizes.
+
+The live v31 to v32 update completed without signing out. The installed and active settings both reported 35 px and 98%.
+
+## Version 31 Today backgrounds and date selection
+
+The GNOME Shell 50.1 test selected each background with Today open, checked that the same panel remained on screen and compared rendered pixels against all six bundled textures. It also checked that changing the background during playback left the artwork visible. The GTK preferences test clicked all six swatches and verified that resetting the setting selected Ember.
+
+At 100% scaling the selected date in [Today](previews/today-ember.png) measures 42 × 24 px and in the [month view](previews/calendar-ember.png) it measures 45 × 24 px. Both highlights have a 12 px radius. The 9 px event row stays inside the 33 px button and outside the highlight.
+
+## Version 30 AI limits
+
+The private GNOME Shell 50.1 session showed a single Claude and Codex pill, weekly percentage labels, two rings per provider and a shared panel on three virtual displays. Synthetic readings covered a full weekly quota, partial session use, model and plan badges, remaining percentages and local resets. The default 1920 px layout kept weather, CPU, GPU and RAM visible. The smaller display opened AI usage through More.
+
+The 19 Python tests and the layout checks passed. Connector tests used temporary profiles with and without an existing status-line command. They checked that the original input reached that command, private session fields stayed out of the local cache, expired readings disappeared and disconnect preserved unrelated settings. The preferences test connected and disconnected in a temporary profile. The hot reload suite passed and the running desktop upgraded from v29 to v30 in place. No live Claude conversation was submitted for testing.
+
 ## Version 29 hot reload
 
 The private GNOME Shell 50.1 session updated three virtual displays without restarting Shell. The reload test changed an imported module alone, changed CSS alone, read a new settings key, preserved a custom pill height and paused clipboard history, and checked that the readings service ran from the new release. Reinstalling the same code left the bars in place. A syntax error and a failure after panel takeover both restored the previous build. A version bump went live, while changing the loader reported a pending update. The test disabled Luma and verified the reload service was gone.

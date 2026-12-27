@@ -25,11 +25,20 @@ export function overlap(monitor, frame, strip, bottom = false) {
         frame.y < start + strip && frame.y + frame.height > start;
 }
 
+export const quotaKeys = ['claude', 'codex'];
+
+// The same window drives the percentage, outer arc and remaining balance.
+export function quotaWindows(rows) {
+    if (!rows?.length) return [];
+    const weekly = rows.find(r=>r.minutes === 10080 && !r.label);
+    return weekly ? [weekly,...rows.filter(r=>r!==weekly)] : rows;
+}
+
 export function capacity(width, scale = 1, ratio = 1) {
     const side = (width / scale / 2 - 155) / Math.max(1,ratio);
     // Reserve room for the largest media capsule, launcher and workspace indicator.
     const slots = Math.max(1, Math.floor((side - 126) / 36));
-    const metrics = side >= 695 ? ['cpu', 'gpu', 'ram', 'codex'] :
+    const metrics = side >= 695 ? ['cpu', 'gpu', 'ram', ...quotaKeys] :
         side >= 545 ? ['cpu', 'ram'] : side >= 438 ? ['cpu'] : [];
     return {slots, metrics, compact: side < 438};
 }
@@ -39,10 +48,11 @@ export function demand(bars, panel, metric) {
     for (const bar of bars) {
         if (!bar.shown) continue;
         for (const key of bar.metrics) {
-            if (bar.stats?.[key]?.visible !== false) values.add(key);
+            const pill = quotaKeys.includes(key) ? bar.ai : bar.stats?.[key];
+            if (pill?.visible !== false) values.add(key);
         }
     }
-    if (panel === 'more') for (const key of ['cpu', 'gpu', 'ram', 'codex', 'disk', 'ip']) values.add(key);
+    if (panel === 'more') for (const key of ['cpu', 'gpu', 'ram', ...quotaKeys, 'disk', 'ip']) values.add(key);
     if (panel === 'stats') {
         for (const key of ['cpu', 'gpu', 'ram']) values.add(key);
         if (metric === 'cpu') {
@@ -50,7 +60,7 @@ export function demand(bars, panel, metric) {
             values.add('top-cpu');
         } else if (metric === 'ram') values.add('top-ram');
     }
-    if (panel === 'codex') values.add('codex');
+    if (panel === 'usage') for (const key of quotaKeys) values.add(key);
     if (panel === 'display') values.add('displays');
     return [...values].sort();
 }

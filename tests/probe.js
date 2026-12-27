@@ -72,11 +72,16 @@ export async function probe(ext) {
         console.log('LUMA Flow pages OK');
         for (const bar of ext.bars) {
             const {clock, scale} = bar;
-            assert(clock.width === 156*scale && clock.height === 38*scale, 'Idle clock size');
+            assert(clock.width === 162*scale && clock.height === 35*scale, 'Idle clock size');
+            assert(bar.y === bar.m.y + 9*scale,'Top margin');
             assert(clock.x + clock.width/2 === bar.m.width/2, 'Clock is off center');
             assert(sameBounds(clock.get_transformed_position(), [bar.m.x + clock.x,bar.y]),
                 'Mismatched clock and expansion origin');
             for (const pill of [...bar.left.get_children(), ...bar.right.get_children()]) {
+                if (!pill.visible) {
+                    assert(pill===bar.ai || Object.values(bar.stats).includes(pill),'Unexpected missing bar control');
+                    continue; // Overflow meters are available through More.
+                }
                 assert(pill.height === clock.height && pill.get_transformed_position()[1] === bar.y,
                     'Side pill is out of line with the clock');
             }
@@ -93,18 +98,65 @@ export async function probe(ext) {
         }
         ext.clock24 = using24Hours;
         wide.updateTime();
-        assert(wide.stats.codex.child.first_child instanceof St.Icon,'Original Codex icon in bar');
+        assert(descendants(wide.ai).filter(a=>a instanceof St.Icon).length===2,'Provider logos in one pill');
+        const claude = wide.stats.claude;
+        await until(()=>ext.feed.get('claude')?.length===2);
+        assert(wide.stats.gpu.mapped && wide.stats.ram.mapped && wide.stats.cpu.mapped && wide.weather.mapped,
+            'The unified pill displaced a default meter on a 1920px display');
+        assert(wide.left.contains(wide.stats.cpu) && wide.left.contains(wide.stats.ram) &&
+            wide.right.contains(wide.stats.gpu) && small.right.contains(small.stats.cpu),'Meter placement');
+        const originalPower = ext.onBattery;
+        const device = {IsPresent:true,Percentage:84,State:2};
+        const powerFixture = {_systemItem:{powerToggle:{_proxy:device}}};
+        ext.onBattery = true;
+        wide.updateBattery(powerFixture);
+        assert(labels(wide.gauge).includes('84%') && wide.gauge.visible && !wide.batteryIcon.visible &&
+            wide.gauge.child.first_child instanceof St.DrawingArea,
+            'Missing combined weather and battery');
+        ext.onBattery = false;
+        wide.updateBattery(powerFixture);
+        assert(wide.batteryPlugged && wide.weather.accessible_name.includes('plugged in'),'AC change at fixed percentage');
+        wide.updateBattery(null);
+        assert(!wide.gauge.visible,'Battery remained after removal');
+        ext.onBattery = originalPower;
+        ext.status();
+        const ram = ext.feed.readings.get('ram');
+        ext.feed.readings.set('ram',{value:85,metrics:{total:32000000000,available:5000000000}});
+        wide.refresh('ram');
+        assert(wide.ramGB.visible && wide.ramGB.text==='27.0 GB' && wide.values.ram.text==='85%','RAM in use');
+        ext.feed.readings.set('ram',{value:85});
+        wide.refresh('ram');
+        assert(!wide.ramGB.visible,'Stale RAM detail');
+        if (ram) ext.feed.readings.set('ram',ram);
+        else ext.feed.readings.delete('ram');
+        wide.refresh('ram');
+        assert(claude.mapped && labels(claude).join()==='58%' && claude.accessible_name.includes('5h 34%'),
+            'Claude pill missing usage or reset windows');
+        assert(descendants(wide.ai).filter(a=>a instanceof St.DrawingArea).length===2,'Missing usage rings');
         const pill = wide.stats.codex;
         const savedUsage = ext.feed.readings.get('codex');
-        ext.feed.readings.set('codex',{value:[{minutes:300,used:61},{minutes:10080,used:42}]});
+        const sampleTime = Math.floor(Date.now()/1000);
+        ext.feed.readings.set('codex',{time:sampleTime,value:[
+            {minutes:300,used:46,reset:sampleTime+7200,badge:'Plus'},{minutes:10080,used:61,reset:sampleTime+215000}]});
         wide.refresh('codex');
         await wait(100);
-        assert(pill.child.get_child_at_index(1) instanceof St.DrawingArea &&
-            labels(pill).join() === '61%' && pill.accessible_name.includes('7d 42%'),
+        assert(wide.ai.contains(pill) && wide.ai.contains(claude) &&
+            labels(pill).join() === '61%' && pill.accessible_name.includes('5h 46%'),
             'Codex pill should show a dial and primary usage, with both windows accessible');
-        const [pillX,pillY] = pill.get_transformed_position();
+        const [pillX,pillY] = wide.ai.get_transformed_position();
         await snap({x:Math.round(pillX)-8,y:Math.round(pillY)-8,
-            width:pill.width+16,height:pill.height+16},'codex-pill');
+            width:wide.ai.width+16,height:wide.ai.height+16},'ai-usage');
+        wide.ai.emit('clicked',1);
+        await wait(320);
+        const usagePanel = ext.pane.actor;
+        assert(ext.pane.anchor===wide.ai && ['Opus','Plus','42','39'].every(s=>labels(usagePanel).includes(s)),
+            'Both providers should be visible together');
+        await snap({x:usagePanel.x-12,y:wide.m.y,width:usagePanel.width+24,height:usagePanel.height+72},
+            'ai-limits',usagePanel.height+72);
+        ext.close(true);
+        // The panel close schedules a window sync and delayed pointer check.
+        // Let them finish before forcing all bars hidden for the demand test.
+        await until(()=>!ext.queued && !wide.hideTimer);
         if (savedUsage) ext.feed.readings.set('codex',savedUsage);
         else ext.feed.readings.delete('codex');
         wide.refresh('codex');
@@ -155,12 +207,20 @@ export async function probe(ext) {
         assert(!image.file,'Image unpin');
         h.destroy();
         console.log('LUMA clipboard OK');
-        for (const kind of ['home','calendar','weather','alerts','tray','more','sound','stats','codex','whatsapp','history','workspaces','apps','launcher','display','preview']) {
+        for (const kind of ['home','calendar','weather','alerts','tray','more','sound','stats','usage','whatsapp','history','workspaces','apps','launcher','display','preview']) {
             const start = ['home','weather','calendar'].includes(kind)?small.clock:kind==='launcher'?small.launcher:small.more;
             ext.open(small,kind,start,kind==='preview'?small.groups[0]:null);
             await wait(kind==='stats'?950:370);
             assert(ext.pane?.kind===kind,'Failed to open '+kind);
             const p = ext.pane.actor;
+            if (kind==='home' || kind==='calendar') {
+                const {pick,dots} = ext.pane.agenda.cells.find(cell=>cell.pick.has_style_class_name('selected'));
+                const face = pick.child.first_child;
+                await snap({x:p.x,y:p.y,width:p.width,height:p.height},kind+'-date',p.height);
+                console.log('LUMA date layout',kind,pick.width,pick.height,face.width,face.height,face.y,dots.y,dots.height);
+                assert(face.height===24*small.scale && face.width>face.height && dots.y>=face.y+face.height &&
+                    pick.height>=face.height+dots.height,'Date highlight should exclude event dots in '+kind);
+            }
             if (kind==='calendar') {
                 const agenda = ext.pane.agenda;
                 assert(agenda.cells.length===42,'Six calendar weeks');
@@ -180,8 +240,20 @@ export async function probe(ext) {
                     home.localTime.text === small.timeLabel.text && home.localDate.text.includes(','),
                     'Missing greeting, date or local time');
                 await snap({x:p.x-24,y:small.m.y,width:p.width+48,height:small.m.height},'greeting',p.height+36);
+                assert(home.mesh==='ember','Today should default to Ember');
+                const area = {x:p.x,y:p.y,width:p.width,height:p.height};
+                for (const name of ['ember','tide','lagoon','iris','juniper','obsidian']) {
+                    ext.settings.set_string('today-background',name);
+                    await wait(130);
+                    assert(ext.pane===home && home.mesh===name && p.has_style_class_name('lu-mesh-'+name),
+                        'Background did not update in place: '+name);
+                    await snap(area,'mesh-'+name,area.height);
+                }
+                ext.settings.reset('today-background');
+                assert(home.mesh==='ember','Reset should restore Ember');
             }
             if (kind==='more') {
+                assert(labels(p).includes('AI usage'),'Shared AI entry missing in More');
                 ext.feed.readings.set('ip',{value:[['Local network','192.0.2.24']]});
                 ext.pane.update('ip');
                 await wait(220);
@@ -234,21 +306,19 @@ export async function probe(ext) {
                     assert(p.height+p.y-small.m.y<small.m.height,'Oversized '+metric+' view');
                 }
             }
-            if (kind==='codex') {
+            if (kind==='usage') {
                 const actual = ext.feed.readings.get('codex');
                 const time = Math.floor(Date.now()/1000);
                 ext.feed.readings.set('codex',{time,value:[
                     {minutes:300,used:28,reset:time+6000},{minutes:10080,used:100,reset:time+259200},
                 ]});
                 ext.pane.update('codex');
-                const quota = labels(ext.pane.quota);
-                assert(['5-hour window','7-day window','72%','0%'].every(value=>quota.includes(value)) &&
-                    quota.filter(value=>value.startsWith('Resets ')).length===2,'Incomplete quota detail');
-                assert(p.last_child.first_child.first_child instanceof St.Icon,'Missing Codex header icon');
-                assert(descendants(ext.pane.quota).filter(node=>node instanceof St.DrawingArea).length===1,
-                    'Quota should share one circular drawing area');
-                await wait(50);
-                await snap(small.m,'codex-limits',Math.ceil(p.height)+92);
+                const limits = labels(p);
+                assert(['Weekly   100%','5-hour   28%','Left   0%','Session   34%','Left   42%'].every(value=>limits.includes(value)) &&
+                    limits.filter(value=>value.startsWith('resets ')).length===4,'Incomplete quota detail');
+                assert(descendants(p).filter(node=>node instanceof St.DrawingArea).length===2,
+                    'Expected one double ring per provider');
+                await wait(100);
                 if (actual) ext.feed.readings.set('codex',actual);
                 else ext.feed.readings.delete('codex');
                 ext.pane.update('codex');
@@ -403,6 +473,9 @@ export async function probe(ext) {
         await until(()=>ext.pane.elapsed?.text.startsWith('1:'));
         assert(ext.pane.length.text==='4:07' && ext.pane.elapsed.text.startsWith('1:'),'Playback time');
         const backdrop = ext.pane.artworkBackdrop;
+        ext.settings.set_string('today-background','iris');
+        assert(!ext.pane.mesh && backdrop.visible,'Background changed the music artwork');
+        ext.settings.reset('today-background');
         assert(!ext.pane.actor.has_style_class_name('lu-idle') && !small.clock.opacity,
             'Player has a second clock or idle background');
         const glows = backdrop.get_children().filter(node=>node instanceof St.DrawingArea);
@@ -431,7 +504,11 @@ export async function probe(ext) {
         await wait(380);
         // The same wallpaper pixels outside the widget must remain unchanged.
         await snap(small.m,'media-closed',Math.ceil(shadowBounds[3])+90);
-        GLib.file_set_contents(dir+'/media-bounds.json',JSON.stringify(shadowBounds));
+        // The neighboring pills slide outward on open. Record the closed
+        // positions so their pixels are not mistaken for panel shadows.
+        const leftEnd = small.left.get_transformed_position()[0]+small.left.width-small.m.x;
+        const rightStart = small.right.get_transformed_position()[0]-small.m.x;
+        GLib.file_set_contents(dir+'/media-bounds.json',JSON.stringify([...shadowBounds,small.h,leftEnd,rightStart]));
         ext.open(small,'home',small.clock);
         await wait(350);
         const reused=ext.pane.actor;
@@ -660,9 +737,13 @@ export async function probe(ext) {
             await moveTo(x,small.y+small.h/2);
             await wait(550);
             assert(small.shown,'Moving from the edge over a pill dismissed the bar');
-            await moveTo(x,small.m.y+260);
-            await wait(800);
-            assert(!small.shown && !small.root.visible,'Bar did not hide after leaving fullscreen controls');
+            // At the new icon spacing the second hover can open a window
+            // preview. Leave the entire popup as well as the bar.
+            const preview = ext.pane?.kind === 'preview' && ext.pane.bar === small;
+            if (preview) console.log('LUMA fullscreen app preview',ext.pane.actor.y-small.m.y,ext.pane.actor.height);
+            await moveTo(x,small.m.y+small.m.height-60);
+            await wait(800 + (preview ? 180 : 0));
+            assert(!ext.pane && !small.shown && !small.root.visible,'Bar did not hide after leaving fullscreen controls');
         }
         w.unmake_fullscreen();
         await wait(480);
@@ -806,11 +887,18 @@ export async function probe(ext) {
                 'Weather was displaced at maximum pill size');
             assert(bar.right.x+bar.right.translation_x >= bar.clock.x+bar.clock.width,
                 'Weather overlapped the center clock');
+            assert(bar.left.x+bar.left.width+bar.left.translation_x <= bar.clock.x,
+                'Apps and memory overlapped the center clock');
         }
         ext.settings.set_boolean('show-weather',false);
         ext.settings.set_boolean('show-cpu',false);
+        ext.settings.set_boolean('show-claude',false);
         await wait(500);
-        assert(ext.bars.every(b=>!b.weather && !b.stats.cpu),'Widget settings did not apply');
+        assert(ext.bars.every(b=>!b.weather && !b.stats.cpu && !b.stats.claude),'Widget settings did not apply');
+        for (const bar of ext.bars) {
+            bar.updateBattery(powerFixture);
+            assert(bar.batteryIcon.visible && bar.quick.accessible_name.includes('84%'),'Battery fallback in Flow');
+        }
         ext.settings.reset('show-weather');
         ext.settings.reset('show-cpu');
         ext.settings.set_boolean('bottom-bar',true);
@@ -818,7 +906,7 @@ export async function probe(ext) {
         ext.settings.set_int('pill-height',42);
         await wait(700);
         const lower = ext.bars.find(bar=>bar.m.width===1366);
-        assert(lower.bottom && lower.clock.width === 166*lower.scale && lower.h === 42*lower.scale,
+        assert(lower.bottom && lower.clock.width === 165*lower.scale && lower.h === 42*lower.scale,
             'Live pill dimensions');
         ext.open(lower,'home',lower.clock);
         await wait(400);

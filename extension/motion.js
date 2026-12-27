@@ -18,11 +18,6 @@ export class ClockMotion {
         actor.get_parent().insert_child_below(this.surface, actor);
     }
 
-    restyle() {
-        const {feed, slot, kind, artworkBackdrop} = this.pane;
-        this.surface.restyle(feed, slot, kind === 'home' ? !artworkBackdrop.visible : !!kind);
-    }
-
     capsule() {
         const {anchor, bar, scale} = this.pane;
         const width = bar.shown ? anchor.width : 94*scale;
@@ -59,7 +54,6 @@ export class ClockMotion {
     }
 
     open(from) {
-        this.restyle();
         this.surface.show();
         const {actor, scale} = this.pane;
         if (!St.Settings.get().enable_animations) {

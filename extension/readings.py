@@ -18,11 +18,12 @@ from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 import psutil
 from earbuds import Headsets
+from claude_usage import CONNECTION, claude
 
 NAME = 'org.gnome.Shell.Extensions.Luma'
 PATH = '/org/gnome/Shell/Extensions/Luma'
 PERIOD = {'cpu': 1, 'cores': 1, 'ram': 1, 'gpu': 1, 'top': 2, 'top-cpu': 2, 'top-ram': 2,
-          'disk': 10, 'ip': 10, 'codex': 300, 'displays': 60}
+          'disk': 10, 'ip': 10, 'codex': 300, 'claude': 15, 'displays': 60}
 
 
 def cpu_totals(times):
@@ -49,6 +50,9 @@ def usage(reply):
                      'reset': src.get('resetsAt')})
     if not rows:
         raise ValueError('No limit window')
+    plan = data.get('planType')
+    if plan in ('free', 'plus', 'pro', 'team', 'business', 'enterprise', 'edu'):
+        rows[0]['badge'] = plan.title()
     return rows
 
 
@@ -231,7 +235,8 @@ class Readings(dbus.service.Object):
         self.methods = {'ram': memory, 'top-cpu': process_cpu, 'top-ram': process_memory,
                         # The loaded v5 Shell module may reconnect to this helper after an update.
                         'top': lambda: [process_cpu(), process_memory()],
-                        'ip': addresses, 'codex': codex, 'displays': displays, 'gpu': self.gpu.read,
+                        'ip': addresses, 'codex': codex, 'claude': claude,
+                        'displays': displays, 'gpu': self.gpu.read,
                         'disk': lambda: round(psutil.disk_usage(str(Path.home())).percent)}
         super().__init__(bus, PATH)
         self.name = dbus.service.BusName(NAME, bus, do_not_queue=True)
@@ -333,6 +338,12 @@ class Readings(dbus.service.Object):
         self.busy.discard(key)
         value = None if task.exception() else task.result()
         metrics = None
+        timestamp = None
+        if key == 'claude':
+            if value is not None:
+                timestamp, value = value
+            else:
+                metrics = {'connected': CONNECTION.is_file()}
         if value is not None and key in ('gpu', 'ram'):
             value, metrics = value
         if key == 'codex':
@@ -344,7 +355,10 @@ class Readings(dbus.service.Object):
         elif gen != self.generations[key]:
             self.run(key)
         else:
-            self.publish(key, value, metrics=metrics)
+            if timestamp is not None:
+                self.publish(key, value, timestamp)
+            else:
+                self.publish(key, value, metrics=metrics)
             interval = PERIOD[key] if value is not None else (60 if key == 'codex' else max(12, PERIOD[key]))
             self.schedule(key, interval)
         return False

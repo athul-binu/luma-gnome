@@ -5,14 +5,26 @@
   <key name="luma-launcher" type="as"><default>['&lt;Super&gt;slash']</default></key>
   <key name="cities" type="as"><default>['Asia/Kolkata','Europe/London','America/New_York','Asia/Tokyo']</default></key>
   <key name="clipboard-enabled" type="b"><default>true</default></key>
-  <key name="pill-height" type="i"><range min="32" max="48"/><default>38</default></key>
-  <key name="pill-width" type="i"><range min="90" max="110"/><default>94</default></key>
+  <key name="pill-height" type="i"><range min="32" max="48"/><default>35</default></key>
+  <key name="pill-width" type="i"><range min="90" max="110"/><default>98</default></key>
   <key name="bottom-bar" type="b"><default>false</default></key>
   <key name="flow-display" type="s"><default>''</default></key>
   <key name="auto-hide" type="b"><default>true</default></key>
   <key name="reveal-delay" type="i"><range min="0" max="1000"/><default>85</default></key>
   <key name="hide-delay" type="i"><range min="100" max="3000"/><default>450</default></key>
   <key name="hover-today" type="b"><default>true</default></key>
+  <key name="today-background" type="s">
+   <choices>
+    <choice value="ember"/>
+    <choice value="tide"/>
+    <choice value="lagoon"/>
+    <choice value="iris"/>
+    <choice value="juniper"/>
+    <choice value="obsidian"/>
+   </choices>
+   <default>'ember'</default>
+   <summary>Mesh gradient for the Today panel</summary>
+  </key>
   <key name="hover-previews" type="b"><default>true</default></key>
   <key name="focus-blur" type="b"><default>true</default></key>
   <key name="show-weather" type="b"><default>true</default></key>
@@ -20,6 +32,7 @@
   <key name="show-gpu" type="b"><default>true</default></key>
   <key name="show-ram" type="b"><default>true</default></key>
   <key name="show-codex" type="b"><default>true</default></key>
+  <key name="show-claude" type="b"><default>true</default></key>
   <key name="show-music" type="b"><default>true</default></key>
   <key name="show-device-name" type="b"><default>true</default></key>
   <key name="show-tray" type="b"><default>true</default></key>

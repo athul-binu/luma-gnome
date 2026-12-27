@@ -2,7 +2,7 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import Cairo from 'cairo';
-import {animate,center,icon} from './support.js';
+import {animate,box,center,icon,label} from './support.js';
 
 export const chartTones = {cpu:'#655ce5',gpu:'#359db5',ram:'#b98c37'};
 const chipFills = {
@@ -18,12 +18,38 @@ const whatsappArtwork = Gio.File.new_for_uri(import.meta.url).get_parent()
     .resolve_relative_path('assets/whatsapp.png');
 const whatsappImage = new Gio.FileIcon({file: whatsappArtwork});
 
-export function codexIcon() {
-    return new St.Icon({gicon: codexImage, icon_size: 24, y_align: center});
+const claudeImage = Gio.ThemedIcon.new_from_names(['claude-desktop','claude','starred-symbolic']);
+export function quotaIcon(key, size = 24) {
+    return new St.Icon({gicon: key === 'claude' ? claudeImage : codexImage, icon_size: size, y_align: center});
 }
 
 export function whatsappIcon(size = 17) {
     return new St.Icon({gicon: whatsappImage, icon_size: size, y_align: center});
+}
+
+export function batteryReading(percent, plugged, light = false) {
+    const colors = light ? ['#172030','#537600','#bf332f'] : ['#f7faff','#c2fa42','#ff6661'];
+    const [normal, external, low] = colors;
+    const tint = plugged ? external : percent <= 20 ? low : normal;
+    const group = box('',false,{style:'spacing: 4px;',y_align:center});
+    group.add_child(drawing(20,20,cr=>{
+        dialArc(cr,10,8,2.5,percent,tint,.2,normal);
+        ink(cr,tint);
+        if (plugged) {
+            cr.moveTo(11.6,4.7);
+            cr.lineTo(6.6,10.8);
+            cr.lineTo(9.6,10.8);
+            cr.lineTo(8.4,15.3);
+            cr.lineTo(13.6,9);
+            cr.lineTo(10.6,9);
+            cr.closePath();
+        } else {
+            cr.arc(10,10,1.8,0,tau);
+        }
+        cr.fill();
+    }));
+    group.add_child(label(percent+'%','',{style:'font-size: 13px; font-weight: 700;'}));
+    return group;
 }
 
 export function batteryMeter(percent) {
@@ -81,10 +107,10 @@ export function panelSurface(scale) {
     let color;
     let top;
     let homeLight;
-    surface.restyle = (feed,slot,greeting = false)=>{
+    surface.restyle = (feed,slot,mesh = null)=>{
         const next = tint(wallpaperTint(feed,slot),[13,16,19],.33);
-        if (next === color && greeting === !!homeLight) return;
-        homeLight = greeting ? homeLight ?? greetingTexture() : null;
+        if (next === color && mesh === (homeLight?.name ?? null)) return;
+        homeLight = mesh ? greetingTexture(mesh) : null;
         color = next;
         top = color.split(',').map(value=>Number(value)/255);
         surface.queue_repaint();
@@ -107,8 +133,8 @@ export function panelSurface(scale) {
             cr.clip();
             cr.paint();
             if (homeLight && h > 42*scale) {
-                cr.scale(w/homeLight.getWidth(), h/homeLight.getHeight());
-                cr.setSourceSurface(homeLight,0,0);
+                cr.scale(w/homeLight.width,h/homeLight.height);
+                cr.setSource(homeLight.pattern);
                 cr.paintWithAlpha(Math.min(1,(h/scale-42)/280));
             }
         } finally { cr.$dispose(); }
@@ -167,13 +193,13 @@ export function chip(key) {
     });
 }
 
-function dialArc(cr, center, radius, width, percent, color) {
+function dialArc(cr, center, radius, width, percent, color, trackAlpha = .115, trackColor = '#ffffff') {
     cr.setLineWidth(width);
     const arc = end => {
         cr.arc(center,center,radius,-Math.PI/2,end-Math.PI/2);
         cr.stroke();
     };
-    ink(cr,'#ffffff',.115);
+    ink(cr,trackColor,trackAlpha);
     arc(tau);
     if (Number.isFinite(percent) && percent > 0) {
         ink(cr,color);
@@ -185,20 +211,20 @@ export function ring(feed,key,size=54) {
     return drawing(size,size,cr=>dialArc(cr,size/2,size*.437,Math.max(2.6,size*.096),feed.get(key),chartTones[key]));
 }
 
-export const quotaTones = ['#397ed3','#379d89'];
+export const quotaTones = ['#74afe6','#c6def7'];
 
-export function usageRings(feed) {
-    return drawing(24,24,cr=>{
-        const windows = feed.get('codex');
-        dialArc(cr,12,10.5,2.6,windows?.[0]?.used,'#83b9f4');
-        if (windows?.[1])
-            dialArc(cr,12,6.9,2.4,windows[1].used,'#d0e7ff');
+export function usageRings(windows) {
+    return drawing(20,20,cr=>{
+        const rows = windows();
+        dialArc(cr,10,8.8,2.2,rows[0]?.used,quotaTones[0]);
+        dialArc(cr,10,5.9,2.1,rows[1]?.used,quotaTones[1]);
     });
 }
 
-export function quotaRings(balances) {
-    return drawing(108,108,cr=>{
-        balances.forEach((percent,index)=>dialArc(cr,54,48-index*11,6,percent,quotaTones[index]));
+export function quotaRings(rows) {
+    return drawing(78,78,cr=>{
+        dialArc(cr,39,34.5,8,rows[0]?.used,quotaTones[0]);
+        dialArc(cr,39,24,8,rows[1]?.used,quotaTones[1]);
     });
 }
 
@@ -296,35 +322,18 @@ export function capacityBar(color, fraction, {width=130,height=8,expand=true} = 
 
 export const artworkDrift = 'luma-artwork-drift';
 
-// Cache the soft gradients once and sample them inside the shell's rounded
-// outline. Only the silhouette and texture scale change during the morph.
-function greetingTexture() {
-    const size = 192;
-    const image = new Cairo.ImageSurface(Cairo.Format.ARGB32, size, size);
-    const cr = new Cairo.Context(image);
-    try {
-        cr.scale(size, size);
-        const wash = new Cairo.LinearGradient(0, 0, 0, 1);
-        wash.addColorStopRGB(0, .038, .071, .111);
-        wash.addColorStopRGB(.28, .028, .024, .114);
-        wash.addColorStopRGB(.56, .082, .021, .117);
-        wash.addColorStopRGB(1, .006, .007, .014);
-        cr.setSource(wash);
-        cr.paint();
-        const glow = (x, y, radius, r, g, b, alpha) => {
-            const gradient = new Cairo.RadialGradient(x, y, 0, x, y, radius);
-            gradient.addColorStopRGBA(0, r, g, b, alpha);
-            gradient.addColorStopRGBA(.55, r, g, b, alpha*.42);
-            gradient.addColorStopRGBA(1, r, g, b, 0);
-            cr.setSource(gradient);
-            cr.paint();
-        };
-        glow(.78, -.12, .44, .06, .48, .51, .38);
-        glow(.08, .08, .45, .24, .36, .62, .31);
-        glow(.8, .56, .46, .63, .08, .42, .38);
-        glow(.37, .66, .41, .93, .42, .1, .37);
-    } finally { cr.$dispose(); }
-    return image;
+// Keep only the selected texture. Each animation frame scales the same surface.
+let cachedMesh;
+function greetingTexture(name) {
+    if (cachedMesh?.name !== name) {
+        const file = Gio.File.new_for_uri(import.meta.url).get_parent()
+            .resolve_relative_path('assets/mesh-'+name+'.png');
+        const image = Cairo.ImageSurface.createFromPNG(file.get_path());
+        const pattern = new Cairo.SurfacePattern(image);
+        pattern.setExtend(Cairo.Extend.PAD);
+        cachedMesh = {name, pattern, width:image.getWidth(), height:image.getHeight()};
+    }
+    return cachedMesh;
 }
 
 export function artworkBackdrop(feed, scale) {

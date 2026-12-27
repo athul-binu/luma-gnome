@@ -1,8 +1,36 @@
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+function backgroundPicker(settings, dir) {
+    const grid = new Gtk.Grid({column_homogeneous:true,column_spacing:6,row_spacing:6});
+    const actions = new Gio.SimpleActionGroup();
+    actions.add_action(settings.create_action('today-background'));
+    grid.insert_action_group('luma',actions);
+    const key = settings.settings_schema.get_key('today-background');
+    const names = key.get_range().deepUnpack()[1].deepUnpack();
+    for (const [index,name] of names.entries()) {
+        const picture = Gtk.Picture.new_for_file(dir.resolve_relative_path('assets/mesh-'+name+'.png'));
+        picture.set_content_fit(Gtk.ContentFit.FILL);
+        picture.set_can_shrink(true);
+        const check = new Gtk.Image({icon_name:'object-select-symbolic',css_classes:['osd'],
+            halign:Gtk.Align.END,valign:Gtk.Align.START,margin_top:5,margin_end:5});
+        const preview = new Gtk.Overlay({child:picture,height_request:60,overflow:Gtk.Overflow.HIDDEN,
+            css_classes:['card']});
+        preview.add_overlay(check);
+        const content = new Gtk.Box({orientation:Gtk.Orientation.VERTICAL,spacing:6});
+        content.append(preview);
+        content.append(new Gtk.Label({label:name[0].toUpperCase()+name.slice(1)}));
+        const button = new Gtk.ToggleButton({child:content,hexpand:true,css_classes:['flat']});
+        button.set_detailed_action_name('luma.today-background::'+name);
+        button.bind_property('active',check,'visible',GObject.BindingFlags.SYNC_CREATE);
+        grid.attach(button,index%3,Math.floor(index/3),1,1);
+    }
+    return grid;
+}
 
 export default class LumaPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
@@ -38,8 +66,8 @@ export default class LumaPreferences extends ExtensionPreferences {
 
         const bar = page('Bar','preferences-desktop-symbolic');
         const layout = group(bar,'Size and placement','Changes apply to all displays.');
-        spin(layout,'pill-height','Pill height','Pixels at 100% display scaling');
-        spin(layout,'pill-width','Pill width','Percentage of the original width. 100 restores the 166 px clock.');
+        spin(layout,'pill-height','Pill height','Default is 35 px at 100% display scaling.');
+        spin(layout,'pill-width','Pill width','Default is 98% for a 162 px clock.');
         toggle(layout,'bottom-bar','Place bar at the bottom');
         const reveal = group(bar,'Visibility','Rest the pointer at the selected edge to reveal a hidden bar.');
         toggle(reveal,'auto-hide','Hide when windows overlap','Fullscreen apps always hide the bar until you hover.');
@@ -50,8 +78,41 @@ export default class LumaPreferences extends ExtensionPreferences {
         const meters = group(widgets,'Bar widgets','Weather has priority. Extra readings are available in More.');
         for (const [key,title] of [
             ['show-weather','Weather'], ['show-cpu','CPU'], ['show-gpu','GPU'],
-            ['show-ram','Memory'], ['show-codex','Codex usage'],
+            ['show-ram','Memory'],
         ]) toggle(meters,key,title);
+        const ai = group(widgets,'AI usage','Choose which providers share the AI usage pill.');
+        toggle(ai,'show-codex','Codex');
+        toggle(ai,'show-claude','Claude');
+        const integration = new Adw.ActionRow({title:'Claude Code usage updates', use_markup:false});
+        const link = new Gtk.Button({label:'Connect',valign:Gtk.Align.CENTER,sensitive:false});
+        integration.add_suffix(link);
+        ai.add(integration);
+        let connected = false;
+        const configure = async action => {
+            link.sensitive = false;
+            try {
+                const process = Gio.Subprocess.new(['/usr/bin/python3','-B',this.path+'/claude_connect.py',action],
+                    Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+                const [,out,error] = await new Promise((resolve,reject)=>{
+                    process.communicate_utf8_async(null,null,(proc,res)=>{
+                        try { resolve(proc.communicate_utf8_finish(res)); }
+                        catch (err) { reject(err); }
+                    });
+                });
+                if (!process.get_successful()) throw new Error(error.trim());
+                connected = out.trim() === 'connected';
+                link.label = connected ? 'Disconnect' : 'Connect';
+                integration.subtitle = connected ? 'Start a new Claude Code session for updates. Disconnect to restore the previous command.' :
+                    'Backs up your status line and saves percentages, reset times and model family locally.';
+                if (action !== 'status') settings.set_boolean('show-claude',connected);
+                link.sensitive = true;
+            } catch (error) {
+                integration.subtitle = error.message;
+                link.sensitive = action !== 'status';
+            }
+        };
+        link.connect('clicked',()=>configure(connected ? 'disconnect' : 'connect'));
+        configure('status');
         const controls = group(widgets,'Media and apps');
         toggle(controls,'show-music','Show playing track in the clock');
         toggle(controls,'show-device-name','Show headphone name when space allows');
@@ -59,6 +120,8 @@ export default class LumaPreferences extends ExtensionPreferences {
         toggle(controls,'clipboard-enabled','Clipboard history','Capture recent items and use Ctrl + F9. Turning it off clears unpinned history.');
 
         const today = page('Today','x-office-calendar-symbolic');
+        const background = group(today,'Background','Ember is the default. Music artwork takes over during playback.');
+        background.add(backgroundPicker(settings,this.dir));
         const weather = group(today,'Weather','Open-Meteo supplies the forecast. Press Enter to apply a city or clear it to disable forecasts.');
         const city = new Adw.EntryRow({title:'Weather city',text:settings.get_string('weather-city'),show_apply_button:true});
         city.connect('apply',()=>settings.set_string('weather-city',city.text.trim()));

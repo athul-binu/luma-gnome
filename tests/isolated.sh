@@ -12,7 +12,7 @@ if [[ "${1:-}" != inner ]]; then
     export XDG_DATA_DIRS=/usr/share:/usr/local/share XDG_CONFIG_DIRS="$RUN/etc" XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=wayland
     export LIBGL_ALWAYS_SOFTWARE=1 GSETTINGS_BACKEND=dconf
     export PATH=/usr/bin:/bin
-    unset CODEX_HOME DBUS_SESSION_BUS_ADDRESS XDG_SESSION_ID XDG_SESSION_DESKTOP
+    unset CODEX_HOME CLAUDE_CONFIG_DIR DBUS_SESSION_BUS_ADDRESS XDG_SESSION_ID XDG_SESSION_DESKTOP
     mkdir -p "$HOME/Desktop" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CONFIG_DIRS"
     chmod 700 "$XDG_RUNTIME_DIR"
     exec dbus-run-session -- bash "$ROOT/tests/isolated.sh" inner 2>"$RUN/bus.log"
@@ -53,6 +53,11 @@ PY
     DEST="$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
     DEST="$DEST/releases/$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["luma-build"])' "$DEST/metadata.json")"
     if [[ -z "${LUMA_RELOAD_TEST:-}" && -e "$ROOT/tests/probe.js" ]]; then
+        # Feed the same status-line protocol Claude Code supplies, using only fixture data.
+        /usr/bin/python3 -B "$DEST/claude_connect.py" connect
+        now=$(date +%s)
+        printf '{"model":{"display_name":"Claude Opus"},"rate_limits":{"five_hour":{"used_percentage":34,"resets_at":%s},"seven_day":{"used_percentage":58,"resets_at":%s}}}' \
+            "$((now+6300))" "$((now+253000))" | /usr/bin/python3 -I -S -B "$DEST/claude_usage.py" >/dev/null
         # Route the test helper's BlueZ listener to the private bus.
         sed -i 's/Headsets(dbus.SystemBus()/Headsets(dbus.SessionBus()/' "$DEST/readings.py"
         cp "$ROOT/tests/probe.js" "$DEST"
@@ -99,15 +104,26 @@ grep -Ei 'luma|JS ERROR|js warning|critical|typeerror|syntaxerror|referenceerror
 grep -qs passed "$RUN/done"
 /usr/bin/python3 -B - "$RUN" <<'PY'
 import json
+import os
 import sys
 from pathlib import Path
 from PIL import Image, ImageChops
 
 directory = Path(sys.argv[1])
+for name in ('ember','tide','lagoon','iris','juniper','obsidian'):
+    with Image.open(directory / f'mesh-{name}.png') as panel, Image.open(
+            Path(os.environ['ROOT']) / 'extension/assets' / f'mesh-{name}.png') as source:
+        # The strip inside the left edge is clear of cards and text.
+        for y in (.24, .52, .77):
+            actual = panel.getpixel((7, round(panel.height*y)))[:3]
+            expected = source.getpixel((round(7*source.width/panel.width), round(source.height*y)))[:3]
+            if max(abs(a-b) for a,b in zip(actual,expected)) > 5:
+                raise SystemExit(f'{name} at {y} rendered {actual}, expected {expected}')
+print('All six live Today backgrounds matched their source textures')
 with Image.open(directory / 'media.png') as opened_image, Image.open(directory / 'media-closed.png') as closed_image:
     opened = opened_image.convert('RGB')
     closed = closed_image.convert('RGB')
-x, y, width, height = map(round, json.loads((directory / 'media-bounds.json').read_text()))
+x, y, width, height, bar_height, left_end, right_start = map(round, json.loads((directory / 'media-bounds.json').read_text()))
 right = x + width
 bottom = y + height
 world_clocks = (x + 22, y + round(height * .65), right - 22, y + round(height * .85))
@@ -115,8 +131,10 @@ with Image.open(directory / 'media-flow.png') as next_frame:
     if not ImageChops.difference(opened.crop(world_clocks), next_frame.convert('RGB').crop(world_clocks)).getbbox():
         raise SystemExit('Artwork gradient did not move behind the world clocks')
 strips = [
-    (x - 36, y + 26, x - 1, bottom),
-    (right + 1, y + 26, right + 36, bottom),
+    (max(x - 36, left_end + 1), y + 26, x - 1, y + bar_height),
+    (right + 1, y + 26, min(right + 36, right_start - 1), y + bar_height),
+    (x - 36, y + bar_height, x - 1, bottom),
+    (right + 1, y + bar_height, right + 36, bottom),
     (x - 36, bottom + 1, right + 36, min(bottom + 36, opened.height)),
 ]
 for strip in strips:

@@ -4,12 +4,13 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import UPower from 'gi://UPowerGlib';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
-import {Bar} from './bar.js';
+import {Bar,barInset} from './bar.js';
 import {soundOutputs} from './audio.js';
 import {HeadsetCard} from './headset.js';
 import {History} from './history.js';
@@ -56,7 +57,7 @@ export default class Luma extends Extension {
                 this.history = new History(() => this.pane?.update('history'), previous?.history);
             const listen = (obj, event, fn) => connect(obj, event, fn, this.cleanup);
             for (const key of ['pill-width','pill-height','bottom-bar','weather-city','cities',
-                'show-weather','show-cpu','show-gpu','show-ram','show-codex','show-device-name']) {
+                'show-weather','show-cpu','show-gpu','show-ram','show-codex','show-claude','show-device-name']) {
                 listen(this.settings,'changed::'+key,()=>{
                     this.resizeTimer = cancel(this.resizeTimer);
                     this.resizeTimer = after(160,()=>{
@@ -163,6 +164,32 @@ export default class Luma extends Extension {
             for (const event of ['active-output-update','active-input-update','default-sink-changed','output-added','output-removed'])
                 listen(this.mixer, event, watchVolume);
             watchVolume();
+            const system = Main.panel.statusArea.quickSettings?._system;
+            const power = system?._systemItem?.powerToggle?._proxy;
+            const refreshBattery = () => {
+                for (const bar of this.bars) bar.updateBattery(system);
+                this.pane?.controls?.syncBattery?.();
+            };
+            if (power) listen(power,'g-properties-changed',refreshBattery);
+            // A full battery can keep the same state when AC is disconnected.
+            this.onBattery = null;
+            const request = new Gio.Cancellable();
+            this.cleanup.push(()=>request.cancel());
+            UPower.Client.new_async(request,(_source,result)=>{
+                let client;
+                try {
+                    client = UPower.Client.new_finish(result);
+                } catch {
+                    return; // The display device still supplies charging state.
+                }
+                if (request.is_cancelled()) return;
+                const syncSource = () => {
+                    this.onBattery = client.get_on_battery();
+                    refreshBattery();
+                };
+                listen(client,'notify::on-battery',syncSource);
+                syncSource();
+            });
             listen(Gio.NetworkMonitor.get_default(), 'network-changed', () => this.status());
             const mediaSource = this.mediaSource();
             if (mediaSource) {
@@ -190,7 +217,7 @@ export default class Luma extends Extension {
                 const moveBanner = ()=>{
                     const top = !this.settings.get_boolean('bottom-bar');
                     Main.messageTray.bannerAlignment = top ? Clutter.ActorAlign.END : alignment;
-                    banner.translation_y = offset + (top ? (this.settings.get_int('pill-height')+12)*this.scale.scale_factor : 0);
+                    banner.translation_y = offset + (top ? (this.settings.get_int('pill-height')+barInset+6)*this.scale.scale_factor : 0);
                 };
                 moveBanner();
                 listen(this.settings,'changed::bottom-bar',moveBanner);
@@ -611,7 +638,6 @@ export default class Luma extends Extension {
     status() {
         const count = Main.messageTray.getSources().reduce((n, s) => n + s.unseenCount, 0);
         const quick = Main.panel.statusArea.quickSettings;
-        const system = quick?._system?._indicator;
         const net = quick?._network?.get_children()?.find(a => a.visible && a.icon_name);
         const sink = this.mixer.get_default_sink();
         const level = sink ? sink.volume / this.mixer.get_vol_max_norm() : 0;
@@ -634,10 +660,7 @@ export default class Luma extends Extension {
                 : 'Sound output · ' + (sink?.get_description() || 'No device');
             b.networkIcon.icon_name = net?.icon_name || (Gio.NetworkMonitor.get_default().network_available ?
                 'network-wired-symbolic' : 'network-offline-symbolic');
-            if (system?.icon_name) b.batteryIcon.icon_name = system.icon_name;
-            else if (system?.gicon) b.batteryIcon.gicon = system.gicon;
-            else b.batteryIcon.icon_name = 'battery-level-100-symbolic';
-            b.batteryIcon.visible = !!(system?.visible && (system.icon_name || system.gicon));
+            b.updateBattery(quick?._system);
         }
         this.pane?.update('notifications');
     }

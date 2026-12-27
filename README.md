@@ -18,17 +18,35 @@ Hover to check your next meeting, browse the forecast or control your music. Cli
 
 ## Appearance and motion
 
-Open **More → Luma settings** to choose the top or bottom edge and adjust the bar on all monitors. The default clock is 156 × 38 px at 100% display scaling. Height ranges from 32 to 48 px. Width ranges from 90% to 110% of the original. Choose 42 px and 100% to restore the previous dimensions.
+Open **More → Luma settings → Bar** to change the size and placement on all monitors. The defaults are 35 px height and 98% width, giving a 162 × 35 px clock at 100% display scaling. Pills sit 9 px from the screen edge with 7 px gaps. Height ranges from 32 to 48 px and width from 90% to 110%.
+
+![Wide bar with sample weather, battery and system readings](previews/bar-wide.png)
+
+On displays at least 1880 logical pixels wide, memory and CPU sit beside the pinned apps. Memory shows the percentage and GB in use. On [smaller displays](previews/bar-compact.png), open **More** for readings that do not fit.
+
+The weather pill includes battery percentage and a charge gauge when available. The gauge turns green on external power. When the weather pill is hidden, the battery moves to the network pill.
 
 - **Bar** controls overlap hiding, reveal and hide delays, hover actions and the opening blur. Fullscreen windows hide the bar until the pointer rests at the edge. The default reveal takes 85 ms to trigger. The bar stays visible over the pills and waits 450 ms after the pointer leaves before hiding.
-- **Widgets** controls weather, individual resource meters, Codex, music, the headphone name, the tray shortcut and clipboard history. Weather takes priority as space fills up. Luma tightens meter spacing and keeps overflow readings in More.
-- **Today** controls the weather city, up to six world clock time zones, notification previews, headphone alerts and the duration of message previews.
+- **Widgets** controls weather, individual resource meters, AI usage, music, the headphone name, the tray shortcut and clipboard history. Weather takes priority as space fills up. Luma tightens meter spacing and keeps overflow readings in More.
+- **Today** controls the background, weather city, up to six world clock time zones, notification previews, headphone alerts and the duration of message previews.
+
+Open **Today → Background** and choose a swatch to change the mesh gradient on all displays. [Ember](previews/today-ember.png) is the default. The [background picker](previews/today-settings.png) also offers Tide, Lagoon, Iris, Juniper and Obsidian. The calendar and weather panels share the same palette. When music artwork is visible, its colors take precedence.
 
 Hover over the center clock to open Today. Click to pin it open. The panel expands from the selected edge and the groups on either side slide apart. A brief blur clears as the controls appear. GNOME’s reduced-motion setting skips the animation. The greeting uses your local time and Ubuntu profile name. Bar colors follow the wallpaper and the player picks up cover colors. The interface uses Bear Sans UI and Bear Sans UI Heading from the existing local font installation. [Watch the transition](previews/clock-morph.gif)
 
+## AI usage
+
+Claude and Codex share one pill. The percentage and outer blue ring show weekly usage when available. The lighter inner ring shows the shorter window. Click anywhere on the pill or open **More → AI usage** to see both providers, local reset times and remaining quota together. The daily allowance divides the remaining weekly percentage by the time until reset. Click a provider name to open its usage page.
+
+![AI limits with sample readings](previews/ai-limits.png)
+
+Choose which providers appear on the bar in **Luma settings → Widgets → AI usage**. For Claude Code, click **Connect** and start a new Claude Code session. Once your account supplies limits, the bar picks them up within 15 seconds while visible. A dash means no reading is available. Claude Desktop on its own does not supply readings.
+
+The connector uses [Claude Code’s status-line data](https://code.claude.com/docs/en/statusline). It saves the previous status-line setting under `$XDG_STATE_HOME/luma` and forwards the original input to the existing command. It works without a prior command too. Only percentages, reset times and a recognized model family go into the private `$XDG_CACHE_HOME/luma/claude-usage.json` file. Readings expire at reset or after 24 hours, whichever comes first. Luma makes no Claude API requests. **Disconnect** restores the previous status line if it is still managed by Luma and removes the cached reading. Disconnect before removing Luma.
+
 ## Flow quick controls
 
-Click the network and battery pill or use the GNOME quick-settings shortcut (normally **Super + S**). On a connection tile, click the round icon to toggle the connection and the label or arrow for devices and networks. Escape goes back one page and closes the main panel. Clicking outside dismisses the panel.
+Click the network pill or use the GNOME quick-settings shortcut (normally **Super + S**). On a connection tile, click the round icon to toggle the connection and the label or arrow for devices and networks. Escape goes back one page and closes the main panel. Clicking outside dismisses the panel.
 
 Click **Brightness** to adjust the displays GNOME and the installed brightness extensions expose. Select a display under **Brightness on main panel** to remember it across sessions. Click **Sound** to switch outputs, the speaker icon to mute, or **Mic** to toggle the microphone. The top row opens battery profiles, screenshot capture, settings, lock and power actions. **More** includes keyboard layouts, airplane mode, GSConnect and the system tray when available. **Additional GNOME controls** opens the original menu for extensions that supply their own controls.
 
@@ -82,9 +100,9 @@ Click outside an open widget to dismiss it. Click another Luma control to switch
 | Switch workspaces | Click or scroll the workspace indicator. Existing **Super + Page Up / Page Down** bindings remain unchanged. |
 | Clipboard | Press **Ctrl + F9**. Pick an item to copy it, then paste normally. A star saves or removes a pin. Pause stops capture. Clear recent keeps pins. |
 | Clock and music | Hover or click the center capsule for playback controls, date, calendar, notifications and world clocks. The expanded panel draws a slow gradient from the cover colors behind the player and widgets. The gradient settles when paused or when GNOME animations are disabled. |
-| System | Scroll over the rightmost controls for volume. Click the network and battery pill for Flow. The separate sound pill opens the sound panel directly. |
+| System | Scroll over the rightmost controls for volume. Click the network pill for Flow. The separate sound pill opens the sound panel directly. |
 | Activity | Click CPU, GPU or RAM for the metric's detail view. CPU process percentages are relative to one logical CPU. GPU reports the first NVIDIA GPU. |
-| Codex | The outer blue ring and percentage show usage for the first quota window. A lighter inner ring shows usage for the second window when available. Click the pill for remaining quota and local reset times. |
+| AI usage | Open the shared Claude and Codex pill to compare weekly and session limits. |
 | Bluetooth headphones | Connecting headphones expands the center pill on the focused display for 5.5 seconds. Click to dismiss early. The card respects Do Not Disturb, full-screen apps and reduced motion. |
 | WhatsApp | Choose Personal or Business to focus its existing window or open it. Recognized account notifications briefly show the account in the center pill on the focused display when its bar is visible. Click the alert to switch to that account. Luma follows Do Not Disturb. If a configured launcher is missing, Luma uses Chrome profiles `Default` and `Profile 1` respectively. |
 
@@ -134,7 +152,7 @@ See [verification notes](VERIFICATION.md) for test coverage and remaining physic
 
 [Today](previews/home-demo.png) · [Weather](previews/weather-demo.png) · [Calendar](previews/calendar-demo.png) · [Bottom edge](previews/bottom-demo.png) · [Tray](previews/tray-demo.png) · [Alerts](previews/alerts-demo.png)
 
-[Earbud connection animation](previews/headset.gif) · [Codex usage pill](previews/codex-pill.png)
+[Earbud connection animation](previews/headset.gif) · [AI usage pill](previews/ai-limits.png)
 
 Captured from a private GNOME session with temporary favorites, sample Codex and media data and Ubuntu's installed wallpapers. The player shows a local sample image in the cover slot. The activity panel displays a test network address and system readings from the test run.
 

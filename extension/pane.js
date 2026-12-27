@@ -9,15 +9,15 @@ import {soundOutputs} from './audio.js';
 import {Flow} from './flow.js';
 import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
 import {after, animate, box, button, cancel, center, connect, dispose, icon, label, launch, row} from './support.js';
-import {artworkBackdrop,capacityBar,chartTones,chip,codexIcon,coreActivity,coreGroupSize,cover,panelSurface,plot,quotaRings,quotaTones,ring,whatsappIcon} from './design.js';
-import {memorySize,search} from './model.js';
+import {artworkBackdrop,capacityBar,chartTones,chip,quotaIcon,coreActivity,coreGroupSize,cover,panelSurface,plot,quotaRings,quotaTones,ring,whatsappIcon} from './design.js';
+import {memorySize,quotaKeys,quotaWindows,search} from './model.js';
 import {reading, metricName} from './bar.js';
 import {ClockMotion} from './motion.js';
 import {Agenda,renderWeather} from './day.js';
 
 const titles = {more:'Control center', whatsapp:'WhatsApp', history:'Clipboard', apps:'On this display',
     calendar:'Calendar',weather:'Weather',alerts:'Notifications',tray:'System tray',flow:'Quick controls',
-    workspaces:'Workspaces', codex:'Codex usage', stats:'System activity', display:'Brightness',
+    workspaces:'Workspaces', usage:'AI limits', stats:'System activity', display:'Brightness',
     sound:'Sound', launcher:'Applications', switcher:'Switch windows', home:'Today', preview:'Windows'};
 const flex = {x_expand: true};
 const go = 'go-next-symbolic';
@@ -72,7 +72,7 @@ export class Pane {
         this.actor.set_pivot_point(.5, 0);
         this.actor.width = Math.min(bar.m.width - 24*this.scale,
             (kind === 'switcher' ? 1008 : kind === 'launcher' ? 490 : kind === 'flow' ? 394 :
-                ['stats','history','preview'].includes(kind) ? 400 : 360)*this.scale);
+                ['stats','history','preview','usage'].includes(kind) ? 400 : 360)*this.scale);
         this.title = text(titles[kind], 'lu-title');
         this.content = box('lu-stack', true);
         this.nodes = {};
@@ -87,7 +87,13 @@ export class Pane {
         this.dead=false;
         if (!this.built) {
             const body = box('lu-panel-body',true,{x_expand:true,y_expand:true});
-            if (this.kind === 'flow') {
+            if (this.kind === 'usage') {
+                p.accessible_name = titles.usage;
+                body.add_style_class_name('lu-ai-panel');
+                this.content.add_style_class_name('lu-ai-list');
+                this.title.style_class = 'lu-ai-title';
+                body.add_child(this.title);
+            } else if (this.kind === 'flow') {
                 p.accessible_name = titles.flow;
                 body.add_style_class_name('lu-flow');
                 this.content.add_style_class_name('lu-flow-content');
@@ -113,7 +119,6 @@ export class Pane {
                     body.add_child(row(welcome, this.localTime, close));
                 } else {
                     const heading = row(this.title,close);
-                    if (this.kind==='codex') heading.insert_child_at_index(codexIcon(),0);
                     if (this.fromClock) {
                         const back = button('Back to Today',icon('go-previous-symbolic',14),()=>this.jump('home'),'lu-side');
                         heading.insert_child_at_index(back,0);
@@ -121,7 +126,7 @@ export class Pane {
                     body.add_child(heading);
                 }
             }
-            if (['home','calendar','weather','more','flow'].includes(this.kind)) {
+            if (['home','calendar','weather','more','flow','usage'].includes(this.kind)) {
                 this.scrollBody = new St.ScrollView({overlay_scrollbars:true});
                 this.scrollBody.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
                 this.scrollBody.child = this.content;
@@ -130,9 +135,8 @@ export class Pane {
             if (this.kind === 'home') {
                 this.artworkBackdrop = artworkBackdrop(this.feed,this.scale);
                 p.add_child(this.artworkBackdrop);
-            } else if (!this.fromClock && this.kind !== 'flow') {
+            } else if (!this.fromClock && !['flow','usage'].includes(this.kind)) {
                 this.surface = panelSurface(this.scale);
-                this.surface.restyle(this.feed,this.slot,['weather','calendar'].includes(this.kind));
                 p.add_child(this.surface);
             }
             p.add_child(body);
@@ -159,6 +163,9 @@ export class Pane {
         const modal = this.kind === 'switcher' || this.kind === 'launcher';
         connect(modal ? p : global.stage, 'captured-event', (_stage, event) => this.capture(event), this.cleanup);
         connect(this.anchor,'destroy', () => this.owner.close(true), this.cleanup);
+        if (this.motion || ['weather','calendar'].includes(this.kind))
+            connect(this.owner.settings,'changed::today-background',()=>this.restyle(),this.cleanup);
+        if (this.kind !== 'home') this.restyle();
         if (this.built) {
             this.refreshHome();
             this.refreshDay();
@@ -182,6 +189,20 @@ export class Pane {
         }
         Object.assign(p, start ?? {opacity:22, scale_x:.975, scale_y:.92, translation_y:(this.bar.bottom?7:-7)*this.scale});
         animate(p, start ? Math.max(70,Math.round(260*(1-start.opacity/255))) : 260, {opacity:255, scale_x:1, scale_y:1, translation_y:0});
+    }
+
+    restyle() {
+        const surface = this.motion?.surface ?? this.surface;
+        if (!surface) return;
+        const themed = this.motion || ['weather','calendar'].includes(this.kind);
+        const mesh = themed && !this.artworkBackdrop?.visible ?
+            this.owner.settings.get_string('today-background') : null;
+        if (this.mesh !== mesh) {
+            if (this.mesh) this.actor.remove_style_class_name('lu-mesh-'+this.mesh);
+            if (mesh) this.actor.add_style_class_name('lu-mesh-'+mesh);
+            this.mesh = mesh;
+        }
+        surface.restyle(this.feed,this.slot,mesh);
     }
 
     place() {
@@ -603,7 +624,7 @@ export class Pane {
         this.artworkBackdrop.refresh(player,player?.status==='Playing');
         if (this.artworkBackdrop.visible) this.actor.remove_style_class_name('lu-idle');
         else this.actor.add_style_class_name('lu-idle');
-        this.motion.restyle();
+        this.restyle();
         for (const city of this.cities) {
             const zone = GLib.TimeZone.new_identifier(city);
             this.nodes[city].text = zone ? clock(GLib.DateTime.new_now(zone),this.owner.clock24?'%H:%M':'%l:%M %p') : '—';
@@ -612,23 +633,27 @@ export class Pane {
 
     more() {
         const stats = row();
-        for (const key of ['cpu','gpu','ram','codex']) {
+        for (const key of ['cpu','gpu','ram']) {
             const cell = box('lu-stack',true);
-            if (key==='codex') cell.add_child(codexIcon());
-            else {
-                const line=row(chip(key),label(metricName[key]));
-                line.style='spacing: 4px;';
-                cell.add_child(line);
-            }
+            const line=row(chip(key),label(metricName[key]));
+            line.style='spacing: 4px;';
+            cell.add_child(line);
             const value = label('—');
             cell.add_child(value);
             this.nodes[key] = value;
             const btn = button(metricName[key],cell,
-                ()=>this.owner.open(this.bar,key==='codex'?'codex':'stats',this.anchor,key),'lu-pick');
+                ()=>this.owner.open(this.bar,'stats',this.anchor,key),'lu-pick');
             btn.x_expand = true;
             stats.add_child(btn);
         }
         this.content.add_child(stats);
+        const quotas = row(text('AI usage','lu-tab'));
+        for (const key of quotaKeys) {
+            const value = this.nodes[key] = label('—','lu-value');
+            quotas.add_child(quotaIcon(key,20));
+            quotas.add_child(value);
+        }
+        this.content.add_child(button('AI usage',quotas,()=>this.owner.open(this.bar,'usage',this.anchor),'lu-pick'));
         this.section('SYSTEM & NETWORK');
         this.line('Home storage used','disk');
         this.ips=box('lu-stat-body',true);
@@ -944,7 +969,7 @@ export class Pane {
         if (this.metric && (!changed || changed===this.metric || this.metric==='cpu' && changed==='cores'))
             this.updateMetric(changed);
         if (this.updateProcesses && (!changed || changed==='top-'+this.metric)) this.updateProcesses();
-        for (const key of ['cpu','gpu','ram','codex','disk']) {
+        for (const key of ['cpu','gpu','ram',...quotaKeys,'disk']) {
             if (changed && changed!==key || !this.nodes[key]) continue;
             const next=reading(this.feed,key);
             if (this.nodes[key].text!==next) this.nodes[key].text=next;
@@ -979,47 +1004,85 @@ export class Pane {
         this.action('Display settings','video-display-symbolic',()=>this.settingsApp('display'));
     }
 
-    codex() {
-        this.quota = box('lu-stack',true);
-        this.content.add_child(this.quota);
-        this.refreshCodex();
-        this.action('Open Codex usage','web-browser-symbolic',()=>{
-            this.owner.close();
-            Gio.AppInfo.launch_default_for_uri('https://chatgpt.com/codex/settings/usage',null);
-        });
+    usage() {
+        this.providers = {};
+        for (const key of quotaKeys) {
+            const section = box('lu-ai-section',true);
+            const heading = row(quotaIcon(key,30),label(metricName[key],'lu-ai-name'));
+            const badge = label('','lu-ai-badge');
+            heading.add_child(badge);
+            const url = key === 'claude' ? 'https://claude.ai/settings/usage' : 'https://chatgpt.com/codex/settings/usage';
+            const link = button('Open '+metricName[key]+' usage',heading,()=>{
+                this.owner.close();
+                Gio.AppInfo.launch_default_for_uri(url,null);
+            },'lu-ai-link');
+            link.x_align = Clutter.ActorAlign.START;
+            section.add_child(link);
+            const details = box('lu-stack',true);
+            section.add_child(details);
+            this.content.add_child(section);
+            this.providers[key] = {badge,details};
+            this.refreshQuota(key);
+        }
     }
 
-    refreshCodex() {
-        this.quota.destroy_all_children();
-        const data = this.feed.readings.get('codex');
-        const rows = data?.value;
-        if (!rows?.length) {
-            this.quota.add_child(label(data ? 'Usage unavailable' : 'Checking usage…','lu-caption'));
+    refreshQuota(key) {
+        const provider = this.providers[key];
+        const {badge,details} = provider;
+        const data = this.feed.readings.get(key);
+        const rows = quotaWindows(data?.value);
+        const now = Math.floor(Date.now()/1000);
+        const signature = JSON.stringify([rows,Math.floor(now/60),this.owner.clock24,!!data,data?.metrics?.connected]);
+        if (provider.signature === signature) return;
+        provider.signature = signature;
+        details.destroy_all_children();
+        badge.text = rows.find(r=>r.badge)?.badge ?? '';
+        badge.visible = !!badge.text;
+        if (!rows.length) {
+            if (data && key === 'claude') {
+                const state = data.metrics?.connected ? 'Waiting for Claude Code usage' : 'Connect Claude Code in Widgets';
+                this.action(state,'preferences-system-symbolic',
+                    ()=>this.preferences(),go,details);
+            } else details.add_child(label(data ? 'Usage unavailable' : 'Checking usage…','lu-caption'));
             return;
         }
-        const timeFormat = this.owner.clock24 ? '%H:%M' : '%l:%M %p';
-        const balances = rows.slice(0,2).map(({used})=>100-Math.max(0,Math.min(100,used)));
-        const dial = new St.Widget({layout_manager:new Clutter.BinLayout(),x_align:center});
-        dial.add_child(quotaRings(balances));
+        const left = Math.max(0,100-rows[0].used);
+        const dial = new St.Widget({layout_manager:new Clutter.BinLayout(),y_align:center});
+        dial.add_child(quotaRings(rows));
         const balance = box('',true,{x_align:center,y_align:center});
-        balance.add_child(label(balances[0]+'%','lu-metric-dial',{x_align:center}));
-        balance.add_child(label('Left','lu-legend',{x_align:center}));
+        balance.add_child(label(String(left),'lu-ai-left',{x_align:center}));
+        balance.add_child(label('LEFT','lu-ai-unit',{x_align:center}));
         dial.add_child(balance);
-        const card = box('lu-metric-card',true);
-        card.add_child(dial);
-        rows.slice(0,2).forEach(({minutes,reset},index)=>{
-            const period = !minutes ? 'Current window' : minutes%1440 === 0 ? minutes/1440+'-day window' :
-                minutes%60 === 0 ? minutes/60+'-hour window' : minutes+'-minute window';
-            const window = box('lu-stat-body',true,flex);
-            window.add_child(label(period,'lu-metric-heading'));
-            const resetAt = reset ? GLib.DateTime.new_from_unix_local(reset) : null;
-            window.add_child(label(resetAt ? 'Resets '+clock(resetAt,'%a '+timeFormat) : 'Reset time unavailable','lu-legend'));
-            const marker = new St.Widget({style_class:'lu-quota-mark',y_align:center,
-                style:'background-color: '+quotaTones[index]+';'});
-            card.add_child(row(marker,window,label(balances[index]+'%','lu-value')));
+        const lines = box('lu-ai-lines',true,{...flex,y_align:center});
+        const line = (title,amount,hint,color,muted=false) => {
+            const dot = new St.Widget({style_class:'lu-quota-mark',y_align:center,style:'background-color: '+color+';'});
+            const titleText = label(title+'   '+amount+'%',muted?'lu-ai-muted':'lu-ai-limit');
+            const spacer = new St.Widget({x_expand:true});
+            const note = label(hint,'lu-ai-note');
+            note.clutter_text.single_line_mode=true;
+            lines.add_child(row(dot,titleText,spacer,note));
+        };
+        const format = this.owner.clock24 ? '%a %H:%M' : '%a %-l:%M %p';
+        rows.forEach(({minutes,reset,label: name,used},index)=>{
+            const period = name ?? (minutes===10080 ? 'Weekly' : minutes===300 ?
+                (key==='claude'?'Session':'5-hour') : minutes ? minutes+' min' : 'Current');
+            let hint = '';
+            if (reset && reset<=now) hint = 'refreshing';
+            else if (reset && minutes===300) {
+                const remaining = Math.ceil((reset-now)/60);
+                hint = 'resets in '+(remaining>=60 ? Math.floor(remaining/60)+'h ' : '')+remaining%60+'m';
+            } else if (reset) {
+                const at = GLib.DateTime.new_from_unix_local(reset);
+                if (at) hint = 'resets '+clock(at,format);
+            }
+            line(period,used,hint,quotaTones[index] ?? '#868990');
         });
-        this.quota.add_child(card);
-        this.quota.add_child(label('Updated '+clock(GLib.DateTime.new_from_unix_local(data.time),timeFormat),'lu-legend'));
+        const days = (rows[0].reset-now)/86400;
+        const budget = days>=1 && rows[0].minutes===10080 ? 'about '+Math.round(left/days)+'% a day' : '';
+        line('Left',left,budget,'#47484c',true);
+        details.add_child(row(dial,lines));
+        if (data.time && now - data.time > 900)
+            details.add_child(label('Updated '+clock(GLib.DateTime.new_from_unix_local(data.time),format),'lu-ai-note'));
     }
 
     whatsapp() {
@@ -1273,9 +1336,12 @@ export class Pane {
         if (this.kind==='home' && ['clock','art','palette'].includes(key)) {
             this.refreshHome();
         } else if (key==='palette') {
-            this.surface?.restyle(this.feed,this.slot,['weather','calendar'].includes(this.kind));
+            this.restyle();
         }
-        if (this.kind === 'codex' && (key === 'codex' || key === null)) this.refreshCodex();
+        if (this.providers) {
+            if (this.providers[key]) this.refreshQuota(key);
+            else if (!key || key==='clock') for (const provider of quotaKeys) this.refreshQuota(provider);
+        }
         if (key === 'history' && this.kind === 'history' || key === 'displays' && this.kind === 'display' ||
             key === 'notifications' && this.kind === 'whatsapp') {
             this.content.destroy_all_children();

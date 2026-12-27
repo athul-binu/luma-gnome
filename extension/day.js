@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
+import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {box, button, center, connect, icon, label, launch, row} from './support.js';
 import {parseAppointment} from './model.js';
@@ -194,13 +195,17 @@ export class Agenda {
             const content = box('',true);
             const number = label(String(date.getDate()),'lu-day-number',{x_align:center});
             const dots = label('','lu-event-dots',{x_align:center});
-            content.add_child(number);
+            // Only the number is highlighted. The dots remain part of the hit target.
+            content.add_child(new St.Bin({style_class:'lu-day-face',child:number,x_expand:true}));
             content.add_child(dots);
             const pick = button(format(date,'%A, %e %B'),content,()=>{
                 this.selected = date;
                 if (this.full && date.getMonth() !== month.getMonth()) this.build();
                 else this.refresh();
             },'lu-day');
+            // St.Button centers its child at the natural width of the digits.
+            content.x_align = Clutter.ActorAlign.FILL;
+            content.x_expand = true;
             pick.x_expand = true;
             if (+date === +this.today) pick.add_style_class_name('today');
             if (this.full && date.getMonth() !== month.getMonth()) pick.add_style_class_name('other');

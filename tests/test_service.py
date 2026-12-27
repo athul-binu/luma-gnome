@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +19,8 @@ import base64
 import io
 from PIL import Image
 import session
+import claude_usage
+import claude_connect
 from gi.repository import Gio
 
 
@@ -119,6 +122,69 @@ class ReadingsTests(unittest.TestCase):
         self.assertEqual(rows[1]['used'],44)
         with self.assertRaises(ValueError):
             r.usage({'rateLimits':{}})
+
+    def test_claude_summary(self):
+        now = 1798300000
+        limits = claude_usage.summary(dict(
+            five_hour=dict(used_percentage=0, resets_at=now+600),
+            seven_day=dict(used_percentage=82.8, resets_at=now+700),
+            seven_day_opus=dict(used_percentage=100, resets_at=now),
+            spend_limit=dict(used_percentage=53, used_usd=40),
+            unrelated=dict(used_percentage=30),
+            extra_usage=dict(used_percentage=True)), now)
+        self.assertEqual(list(limits), ['five_hour','seven_day','spend_limit'])
+        self.assertEqual(limits['seven_day']['used_percentage'],83)
+        self.assertEqual(limits['five_hour']['used_percentage'],0)
+        self.assertNotIn('used_usd',limits['spend_limit'])
+        self.assertFalse(claude_usage.summary({'five_hour':dict(used_percentage=110)},now))
+
+    def test_claude_connection(self):
+        for original in ({}, {'statusLine':dict(type='command', command='cat', padding=2)}):
+            with self.subTest(original=original), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                config = root/'settings.json'
+                config.write_text(json.dumps(original))
+                env = dict(os.environ, CLAUDE_CONFIG_DIR=directory, XDG_STATE_HOME=directory,
+                           XDG_CACHE_HOME=directory)
+                def configure(action):
+                    return subprocess.check_output([sys.executable,'-B',claude_connect.__file__,action],
+                                                   env=env, text=True).strip()
+                self.assertEqual(configure('connect'),'connected')
+                self.assertEqual(configure('connect'),'connected')
+                settings = json.loads(config.read_text())
+                command = settings['statusLine']['command']
+                raw = json.dumps({'session_id':'private','rate_limits':{
+                    'five_hour':{'used_percentage':32,'resets_at':int(time.time())+120},
+                    'seven_day':{'used_percentage':48,'resets_at':int(time.time())+400}}}).encode()
+                result = subprocess.check_output(['/bin/sh','-c',command],env=env,input=raw)
+                self.assertEqual(result,raw if original else b'')
+                cache = root/'luma/claude-usage.json'
+                self.assertNotIn('private',cache.read_text())
+                self.assertEqual(cache.stat().st_mode & 0o777,0o600)
+                with patch.object(claude_usage,'CACHE',cache):
+                    stamp, rows = claude_usage.claude()
+                    self.assertEqual([v['used'] for v in rows],[32,48])
+                    self.assertEqual(stamp,int(cache.stat().st_mtime))
+                    os.utime(cache,(1,1))
+                    self.assertIsNone(claude_usage.claude())
+                settings['unrelated'] = 7
+                config.write_text(json.dumps(settings))
+                self.assertEqual(configure('disconnect'),'disconnected')
+                self.assertEqual(json.loads(config.read_text()),dict(original,unrelated=7))
+                subprocess.check_output(['/bin/sh','-c',command],env=env,input=raw)
+                self.assertFalse(cache.exists())
+
+    def test_claude_external_edit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'settings.json'
+            with patch.object(claude_connect,'CONFIG',path), patch.object(
+                    claude_connect,'BACKUP',path.with_suffix('.backup')):
+                claude_connect.configure('connect')
+                edited = '{"statusLine":{"type":"command","command":"custom"}}'
+                path.write_text(edited)
+                with self.assertRaises(ValueError):
+                    claude_connect.configure('disconnect')
+                self.assertEqual(path.read_text(),edited)
 
     def test_ddc(self):
         detection='Display 1\n   I2C bus: /dev/i2c-7\n   DRM connector: card0-DP-1\n\nInvalid display\n   I2C bus: /dev/i2c-5\n   DRM connector: card0-HDMI-A-1'

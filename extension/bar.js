@@ -1,13 +1,17 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
+import UPower from 'gi://UPowerGlib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {chip,codexIcon,cover,glass,plot,usageRings,whatsappIcon} from './design.js';
-import {appList, capacity, overlap} from './model.js';
+import {batteryReading,chip,quotaIcon,cover,glass,plot,usageRings,whatsappIcon} from './design.js';
+import {appList, capacity, memorySize, overlap, quotaKeys, quotaWindows} from './model.js';
 import {after, animate, box, button, cancel, center, icon, label, row} from './support.js';
 import {weatherSymbol} from './day.js';
 
-export const metricName = {cpu:'CPU', ram:'RAM', gpu:'GPU', codex:'Codex'};
+export const metricName = {cpu:'CPU', ram:'RAM', gpu:'GPU', codex:'Codex', claude:'Claude'};
+export const barInset = 9;
+const pillGap = 7;
+const centerReserve = 194;
 const playbackTransition = 'luma-playback-level';
 const playbackMotion = [
     {duration: 465, low: .36, high: .94},
@@ -17,7 +21,7 @@ const playbackMotion = [
 ];
 export function reading(feed, key) {
     const v = feed.get(key);
-    const n = key === 'codex' ? v?.[0]?.used : v;
+    const n = quotaKeys.includes(key) ? quotaWindows(v)[0]?.used : v;
     return Number.isFinite(n) ? n + '%' : '—';
 }
 
@@ -30,17 +34,23 @@ export class Bar {
         const scale = this.scale;
         this.bottom = owner.settings.get_boolean('bottom-bar');
         this.ratio = owner.settings.get_int('pill-width') / 100;
-        this.readingPadding = Math.round(10 + 54*(this.ratio-1));
+        this.readingPadding = Math.round(12*this.ratio/.98);
         this.h = owner.settings.get_int('pill-height') * scale;
-        const offset = 6 * scale;
+        const offset = barInset * scale;
         const rootY = this.bottom ? y + monitor.height - this.h - offset : y;
         this.y = this.bottom ? rootY : y + offset;
         const {metrics: available, slots, compact} = capacity(width, scale, this.ratio);
         const metrics = available.filter(key=>owner.settings.get_boolean('show-'+key));
         Object.assign(this, {metrics, slots, compact});
         this.appSize = Math.min(Math.round(24*this.ratio), this.h/scale - 10);
-        this.padding = Math.round((36*this.ratio-this.appSize)/2);
-        this.slots = Math.min(slots,Math.max(1,Math.floor((width/scale/2-300)/(this.appSize+2*this.padding))));
+        this.padding = Math.round((34*this.ratio-this.appSize)/2);
+        const split = width/scale >= 1880;
+        // Leave space for the approved RAM and CPU sizes beside the pinned apps.
+        // Extra icons use the same overflow menu as on compact displays.
+        const meterSpace = split ? (metrics.includes('ram') ? 176+pillGap : 0) +
+            (metrics.includes('cpu') ? 116+pillGap : 0) : 0;
+        const appRoom = width/scale/2 - 300 - meterSpace;
+        this.slots = Math.min(slots,Math.max(1,Math.floor(appRoom/(this.appSize+2*this.padding))));
         this.shown = true;
         this.root = new St.Widget({style_class: 'lu-bar', reactive: false, track_hover: true,
             x, y:rootY, width, height: this.h + offset});
@@ -111,6 +121,7 @@ export class Bar {
                 else owner.open(this,'home',b);
             }, 'lu-clock');
         this.clock.y = this.y-rootY;
+        if (this.ratio < .98) this.clock.add_style_class_name('narrow');
         this.clock.height = this.h;
         this.clock.clip_to_allocation = true;
         this.clock.set_pivot_point(.5, 0);
@@ -123,24 +134,38 @@ export class Bar {
         if (owner.settings.get_boolean('show-weather') && owner.settings.get_string('weather-city').trim()) {
             this.weatherIcon = icon('weather-few-clouds-symbolic',16);
             this.temperature = label('—');
-            this.weather = button('Weather',row(this.weatherIcon,this.temperature),
-                b=>owner.open(this,'weather',b),'lu-stat');
+            this.gauge = new St.Bin({style_class:'lu-weather-gauge',y_align:center,visible:false});
+            const status = row(this.weatherIcon,this.temperature,this.gauge);
+            status.add_style_class_name('lu-weather-status');
+            this.weather = button('Weather',status,b=>owner.open(this,'weather',b),'lu-stat');
             this.right.add_child(this.weather);
         }
-        for (const key of metrics) {
+        const providers = metrics.filter(k=>quotaKeys.includes(k));
+        for (const key of ['ram','cpu','gpu']) {
+            if (!metrics.includes(key)) continue;
             const v = label('—', 'lu-read');
             this.values[key] = v;
             const name = metricName[key];
-            const chart = key === 'codex' ? usageRings(owner.feed) : plot(owner.feed,key);
+            const chart = plot(owner.feed,key);
+            chart.width = 31*scale;
             this.charts[key] = chart;
-            const contents = key === 'codex' ? row(codexIcon(),chart,v) : row(chip(key),v,chart);
+            const symbol = chip(key);
+            symbol.set_size(16*scale,16*scale);
+            const contents = row(symbol,v);
+            if (key === 'ram') {
+                this.ramGB = label('','lu-gb');
+                contents.add_child(this.ramGB);
+            }
+            contents.add_child(chart);
             contents.style = 'padding: 0 '+this.readingPadding+'px;';
             const node = button(name+' usage',contents,
-                b => owner.open(this,key==='codex'?'codex':'stats',b,key),'lu-stat lu-reading');
+                b => owner.open(this,'stats',b,key),'lu-stat lu-reading');
             node.height=this.h;
             this.stats[key]=node;
-            this.right.add_child(node);
+            const side = split && key !== 'gpu' ? this.left : this.right;
+            side.add_child(node);
         }
+        if (providers.length) this.buildUsage(providers);
         const tools = this.island(this.right);
         this.tray = this.small(tools,'System tray','pan-up-symbolic',b=>owner.open(this,'tray',b));
         this.tray.child.icon_name = this.bottom ? 'pan-up-symbolic' : 'pan-down-symbolic';
@@ -166,7 +191,7 @@ export class Bar {
         this.right.add_child(this.sound);
         const quick = this.island(this.right);
         this.networkIcon = icon('network-wireless-signal-excellent-symbolic');
-        this.batteryIcon = icon('battery-symbolic');
+        this.batteryIcon = new St.Bin({y_align:center});
         this.quick = button('Flow quick controls',
             row(this.networkIcon, this.batteryIcon), b => owner.open(this, 'flow', b), 'lu-mini');
         this.quick.connect('scroll-event', (_b, event) => owner.volumeScroll(event));
@@ -179,6 +204,77 @@ export class Bar {
         this.updateTime();
         this.refresh();
         this.align();
+    }
+
+    updateBattery(system) {
+        const device = system?._systemItem?.powerToggle?._proxy;
+        const indicator = system?._indicator;
+        if (device?.IsPresent && Number.isFinite(device.Percentage)) {
+            const percent = Math.max(0,Math.min(100,Math.round(device.Percentage)));
+            const charging = device.State === UPower.DeviceState.CHARGING;
+            const plugged = this.owner.onBattery == null
+                ? charging || device.State === UPower.DeviceState.PENDING_CHARGE
+                : !this.owner.onBattery;
+            if (this.batteryPercent === percent && this.batteryState === device.State &&
+                this.batteryPlugged === plugged) return;
+            this.batteryPercent = percent;
+            this.batteryState = device.State;
+            this.batteryPlugged = plugged;
+            if (this.weather) {
+                this.gauge.child?.destroy();
+                this.gauge.child = batteryReading(percent,plugged);
+                this.gauge.show();
+            }
+            this.placeBattery();
+            return;
+        }
+        // Keep GNOME's own indicator for desktops and unavailable battery data.
+        this.batteryPercent = null;
+        this.gauge?.hide();
+        if (this.weather) this.weather.accessible_name = 'Weather';
+        this.quick.style = null;
+        this.quick.accessible_name = 'Flow quick controls';
+        if (!(this.batteryIcon.child instanceof St.Icon)) {
+            this.batteryIcon.child?.destroy();
+            this.batteryIcon.child = icon('battery-symbolic');
+        }
+        if (indicator?.gicon) this.batteryIcon.child.gicon = indicator.gicon;
+        else this.batteryIcon.child.icon_name = indicator?.icon_name || 'battery-symbolic';
+        this.batteryIcon.visible = !!(indicator?.visible && (indicator.gicon || indicator.icon_name));
+    }
+
+    placeBattery() {
+        if (this.batteryPercent == null) return;
+        const charging = this.batteryState === UPower.DeviceState.CHARGING;
+        const state = this.batteryPlugged ? (charging ? ', charging' : ', plugged in') : '';
+        const name = 'battery '+this.batteryPercent+'%'+state;
+        if (this.weather?.visible) {
+            this.weather.accessible_name = 'Weather and '+name;
+            this.batteryIcon.hide();
+            this.quick.style = null;
+            this.quick.accessible_name = 'Flow quick controls';
+        } else {
+            // Keep the percentage available when weather is disabled or overflows.
+            this.batteryIcon.child?.destroy();
+            this.batteryIcon.child = batteryReading(this.batteryPercent,this.batteryPlugged);
+            this.batteryIcon.show();
+            this.quick.style = 'padding: 0 1px;';
+            this.quick.accessible_name = 'Flow quick controls, '+name;
+        }
+    }
+
+    buildUsage(providers) {
+        const group = box('lu-ai-row');
+        group.style = 'padding: 0 '+this.readingPadding+'px;';
+        for (const key of providers) {
+            const value = this.values[key] = label('—','lu-ai-value');
+            const chart = this.charts[key] = usageRings(()=>quotaWindows(this.owner.feed.get(key)));
+            const part = this.stats[key] = row(quotaIcon(key,18),chart,value);
+            group.add_child(part);
+        }
+        this.ai = button('AI usage',group,b=>this.owner.open(this,'usage',b),'lu-stat lu-reading');
+        this.ai.height = this.h;
+        this.right.add_child(this.ai);
     }
 
     island(side) {
@@ -216,61 +312,71 @@ export class Bar {
         this.right.x = this.m.width - this.right.width - 24 * this.scale;
         this.clock.x = Math.round((this.m.width - this.clock.width) / 2);
         this.spread(this.panelWidth);
-        if (this.right.width && this.right.width !== this.measuredWidth && !this.fitTimer) {
+        if (this.right.width && !this.fitTimer &&
+            (this.right.width !== this.measuredWidth || this.left.width !== this.measuredLeft)) {
             this.fitTimer = after(16,()=>{
                 this.fitTimer = 0;
                 this.measuredWidth = this.right.width;
+                this.measuredLeft = this.left.width;
                 this.fitMeters();
             });
         }
     }
 
     fitMeters() {
-        // Reserve a clear path for the widest day panel before it opens.
-        // Compact layouts still expose every omitted reading in More.
-        const choices = [this.weather,this.stats.cpu,this.stats.ram,this.stats.codex,this.stats.gpu].filter(Boolean);
-        const gap = 6*this.scale;
-        const controls = this.right.get_children().filter(child=>!choices.includes(child));
-        let free = this.m.width/2 - 194*this.scale - controls.reduce((n,item)=>n+item.width+gap,-gap);
-        if (this.soundName.visible) free += this.soundName.width + 4*this.scale;
+        this.fitSide(this.left);
+        const free = this.fitSide(this.right);
+        // Show the device name only in space left after fitting the meters.
+        const room = Math.floor(free - 7*this.scale);
+        this.soundName.visible = this.owner.settings.get_boolean('show-device-name') &&
+            !!this.soundName.text && room >= 80*this.scale;
+        if (this.soundName.visible) this.soundName.width = Math.min(room,130*this.scale);
+    }
+
+    fitSide(side) {
+        const choices = [this.weather,this.stats.cpu,this.ai,this.stats.ram,this.stats.gpu]
+            .filter(item=>item?.get_parent() === side);
+        const gap = pillGap*this.scale;
+        const controls = side.get_children().filter(child=>!choices.includes(child));
+        let free = this.m.width/2 - centerReserve*this.scale - controls.reduce((n,item)=>n+item.width+gap,-gap);
+        if (side === this.right && this.soundName.visible) free += this.soundName.width + 7*this.scale;
         const widths = choices.map(pill=>pill.get_preferred_width(this.h)[1]+gap);
-        const count = this.metrics.length;
+        const count = choices.length - (choices.includes(this.weather) ? 1 : 0);
         if (count) {
             // Work from the unpadded sizes so a second allocation gives the
             // same result even after shrinking or revealing a meter.
             const spare = free - widths.reduce((sum,w)=>sum+w,0);
-            const roomPerSide = this.readingPadding + Math.floor(spare/(2*count*this.scale));
-            const preferred = Math.round(10 + 54*(this.ratio-1));
-            const padding = roomPerSide >= 4 ? Math.min(preferred,roomPerSide) : preferred;
-            if (padding !== this.readingPadding) {
+            const current = side.meterPadding ?? this.readingPadding;
+            const roomPerSide = current + Math.floor(spare/(2*count*this.scale));
+            const padding = roomPerSide >= 4 ? Math.min(this.readingPadding,roomPerSide) : this.readingPadding;
+            if (padding !== current) {
                 for (const [i,pill] of choices.entries()) {
                     if (pill === this.weather) continue;
                     pill.child.style = 'padding: 0 '+padding+'px;';
-                    widths[i] += 2*(padding-this.readingPadding)*this.scale;
+                    widths[i] += 2*(padding-current)*this.scale;
                 }
-                this.readingPadding = padding;
+                side.meterPadding = padding;
             }
         }
         let changed = false;
         for (const [i,pill] of choices.entries()) {
             const width = widths[i];
-            if (pill.visible !== (width<=free)) changed = true;
-            pill.visible = width<=free;
+            if (pill.visible !== (width<=free)) {
+                changed = true;
+                pill.visible = width<=free;
+                if (pill === this.weather) this.placeBattery();
+            }
             if (pill.visible) free -= width;
         }
         if (changed) this.owner.monitoring();
-        // Show the device name only in space left after fitting the meters.
-        const room = Math.floor(free - 4*this.scale);
-        this.soundName.visible = this.owner.settings.get_boolean('show-device-name') &&
-            !!this.soundName.text && room >= 80*this.scale;
-        if (this.soundName.visible) this.soundName.width = Math.min(room,130*this.scale);
+        return free;
     }
 
     spread(panelWidth = 0) {
         if (this.dead) return;
         this.panelWidth = panelWidth;
         const width = Math.max(this.clock.width, panelWidth);
-        const travel = Math.min(18*this.scale,Math.max(0,(width-156*this.scale)*.09));
+        const travel = Math.min(18*this.scale,Math.max(0,(width-162*this.scale)*.09));
         for (const side of [this.left,this.right]) {
             const needed = side.width + 30*this.scale - (this.m.width-width)/2;
             const shift = Math.min(22*this.scale,Math.max(needed,travel));
@@ -287,7 +393,7 @@ export class Bar {
         const title = this.preview ? this.preview.title : this.alert ? (this.compact ? account : 'WhatsApp '+account) :
             active ? track.trackTitle : now.format(this.owner.clock24 ? '%a  %e %b' : '%a %-d %b');
         const alertWidth = this.compact ? 122 : this.owner.clock24 ? 256 : 270;
-        const width = this.alert ? alertWidth : active ? 270 : this.compact ? 94 : 166;
+        const width = this.alert ? alertWidth : active ? 270 : this.compact ? 94 : 165;
         const newWidth = Math.round(width * this.ratio) * this.scale;
         const trackChanged=this.date.text!==title;
         if (trackChanged) {
@@ -390,21 +496,27 @@ export class Bar {
             glass(this.clock,feed,1,this.playing?'media':'bar');
             this.musicIcon.refresh(feed);
         }
-        if (this.stats.codex && (!changed || changed === 'codex')) {
-            const windows = feed.get('codex');
-            const usage = windows?.map(({minutes,used}) => {
-                const period = !minutes ? '' : minutes % 1440 === 0 ? minutes/1440+'d ' :
-                    minutes % 60 === 0 ? minutes/60+'h ' : minutes+'m ';
-                return period + used + '%';
-            }).join(', ');
-            this.stats.codex.accessible_name = 'Codex usage ' + (usage || 'unavailable');
-        }
         for (const key of this.metrics) {
             if (changed && changed !== key) continue;
             const value=reading(feed,key);
-            if (this.values[key].text !== value) {
-                this.values[key].text = value;
-                if (key !== 'codex') this.stats[key].accessible_name = metricName[key]+' usage '+value;
+            if (key === 'ram') {
+                const m = feed.readings.get('ram')?.metrics;
+                const used = m?.total - m?.available;
+                this.ramGB.visible = Number.isFinite(used) && used >= 0;
+                if (this.ramGB.visible) this.ramGB.text = memorySize(used);
+            }
+            if (this.values[key].text !== value) this.values[key].text = value;
+            if (quotaKeys.includes(key)) {
+                const usage = feed.get(key)?.map(({minutes,used,label}) => {
+                    const period = label ? label+' ' : !minutes ? '' : minutes % 1440 === 0 ? minutes/1440+'d ' :
+                        minutes % 60 === 0 ? minutes/60+'h ' : minutes+'m ';
+                    return period + used + '%';
+                }).join(', ');
+                this.stats[key].accessible_name = metricName[key]+' usage '+(usage || 'unavailable');
+                this.ai.accessible_name = quotaKeys.map(k=>this.stats[k]?.accessible_name).filter(Boolean).join(', ');
+            } else {
+                const extra = key === 'ram' && this.ramGB.visible ? ', '+this.ramGB.text : '';
+                this.stats[key].accessible_name = metricName[key]+' usage '+value+extra;
             }
             this.charts[key].queue_repaint();
         }
@@ -465,7 +577,7 @@ export class Bar {
             tile[fn]('current');
             dot[fn]('current');
         }
-        const strip = this.h + 10 * this.scale;
+        const strip = this.h + (barInset+4)*this.scale;
         this.blocked = !!this.m.inFullscreen || (this.owner.settings.get_boolean('auto-hide') && windows.some(({win}) => !win.minimized &&
             win.located_on_workspace(global.workspace_manager.get_active_workspace()) &&
             win.showing_on_its_workspace() && overlap(this.m, win.get_frame_rect(), strip, this.bottom)));
@@ -521,7 +633,7 @@ export class Bar {
         this.updatePlaybackIndicator();
         this.edge.reactive = !yes;
         animate(this.root, yes ? 210 : 155, {
-            translation_y: yes ? 0 : (this.bottom ? 1 : -1) * (this.h + 12*this.scale),
+            translation_y: yes ? 0 : (this.bottom ? 1 : -1) * (this.h + (barInset+6)*this.scale),
             opacity: yes ? 255 : 0,
             onComplete: () => {
                 if (this.dead) return;
