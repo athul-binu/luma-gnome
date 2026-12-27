@@ -37,6 +37,7 @@
   <key name="show-device-name" type="b"><default>true</default></key>
   <key name="show-tray" type="b"><default>true</default></key>
   <key name="headset-alerts" type="b"><default>true</default></key>
+  <key name="usb-iems" type="as"><default>[]</default></key>
   <key name="alert-duration" type="i"><range min="1500" max="15000"/><default>4600</default></key>
   <key name="weather-city" type="s"><default>'Thiruvananthapuram'</default></key>
   <key name="notification-previews" type="b"><default>true</default></key>

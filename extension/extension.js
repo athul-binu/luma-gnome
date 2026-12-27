@@ -167,28 +167,46 @@ export default class Luma extends Extension {
                 this.status();
             });
             this.wired = null;
+            const outputIds = new Set();
             const watchVolume = () => {
                 dispose(this.audio);
                 const sink = this.mixer.get_default_sink();
-                const outputs = soundOutputs(this.mixer);
+                const outputs = soundOutputs(this.mixer,this.settings);
                 this.headphones = outputs.find(o=>o.active && o.headphones) ?? outputs.find(o=>o.headphones);
                 // A jack change can rebuild multiple outputs in one burst.
                 this.wiredTimer = cancel(this.wiredTimer);
                 if (this.mixer.get_state() === Gvc.MixerControlState.READY) {
                     this.wiredTimer = after(180, () => {
                         this.wiredTimer = 0;
-                        this.syncWired(soundOutputs(this.mixer));
+                        this.syncWired(soundOutputs(this.mixer,this.settings));
                     });
                 } else {
                     this.wired = null;
                 }
-                if (sink) connect(sink,'notify::port',watchVolume,this.audio);
+                outputIds.clear();
+                for (const output of this.mixer.get_sinks() ?? []) {
+                    outputIds.add(output.get_id());
+                    connect(output,'notify::port',watchVolume,this.audio);
+                }
                 if (sink) for (const signal of ['notify::volume','notify::is-muted'])
                     connect(sink, signal, () => this.status(), this.audio);
                 this.status();
             };
             for (const event of ['state-changed','active-output-update','active-input-update','default-sink-changed','output-added','output-removed'])
                 listen(this.mixer, event, watchVolume);
+            // A USB sink need not become the default or get a menu item.
+            // Ignore ordinary application playback streams.
+            listen(this.mixer,'stream-added',(_mixer,id)=>{
+                if (!outputIds.has(id) && this.mixer.lookup_stream_id(id) instanceof Gvc.MixerSink)
+                    watchVolume();
+            });
+            listen(this.mixer,'stream-removed',(_mixer,id)=>{
+                if (outputIds.has(id)) watchVolume();
+            });
+            listen(this.settings,'changed::usb-iems',()=>{
+                this.wired = null; // Changing a preference isn't a new connection.
+                watchVolume();
+            });
             watchVolume();
             const system = Main.panel.statusArea.quickSettings?._system;
             const power = system?._systemItem?.powerToggle?._proxy;

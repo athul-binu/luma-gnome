@@ -10,6 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {after} from './support.js';
 import {artworkDrift} from './design.js';
+import {mixerOutputs} from './audio.js';
 const wait = ms => new Promise(resolve => after(ms,resolve));
 const settled = transition=>new Promise((resolve,reject)=>{
     if (!transition) {resolve(); return;}
@@ -24,6 +25,48 @@ const dir = GLib.getenv('RUN');
 const sameBounds = (a, b) => a.every((value, i) => Math.abs(value - b[i]) < .05);
 const descendants = actor => [actor,...actor.get_children().flatMap(descendants)];
 const labels = actor => descendants(actor).filter(node=>node instanceof St.Label).map(node=>node.text);
+async function checkUsbAudio(ext,assert) {
+    const stream = (id,name,description,port) => ({
+        get_id:()=>id, get_card_index:()=>id, get_name:()=>name,
+        get_description:()=>description, get_form_factor:()=>null,
+        get_icon_name:()=>'audio-speakers-symbolic',
+        get_ports:()=>[{port,available:true}], get_port:()=>({port}),
+    });
+    const builtin = stream(61,'alsa_output.pci-onboard','Built-in Audio','analog-output-speaker');
+    const usb = stream(62,'alsa_output.usb-KTMicro_Chu2_DSP_2020-02-20-0000-0000-0000-00.analog-stereo',
+        'Chu2 DSP Analog Stereo','analog-output');
+    const device = s=>({get_id:s.get_id,description:s.get_description(),get_icon_name:s.get_icon_name,
+        get_port:()=>s.get_port().port,stream:s});
+    const devices = [device(builtin),device(usb)];
+    let sinks = [builtin];
+    const mixer = {
+        get_sinks:()=>sinks, get_default_sink:()=>builtin, lookup_device_from_stream:()=>devices[0],
+        lookup_output_id:i=>devices[i], get_stream_from_device:d=>d.stream,
+    };
+    ext.wired = null;
+    ext.syncWired(mixerOutputs(mixer,[0]));
+    sinks.push(usb);
+    const missing = mixerOutputs(mixer,[0]);
+    assert(missing.length===2 && !missing[1].active && missing[1].headphones,
+        'Missing non-default USB IEM before the menu updated');
+    ext.syncWired(missing);
+    const card = ext.headset;
+    assert(card?.motion.timeline && labels(card.actor).join()==='Connected,Chu2 DSP Analog Stereo,USB audio',
+        'USB connection did not animate');
+    const listed = mixerOutputs(mixer,[0,1]);
+    ext.syncWired(listed);
+    assert(listed.length===2 && ext.headset===card,'Menu refresh duplicated the USB connection');
+    sinks = [builtin];
+    ext.syncWired(mixerOutputs(mixer,[0]));
+    await wait(300);
+    assert(!ext.headset,'USB removal left the card open');
+    const unknown = stream(63,'alsa_output.usb-Orchid_X-00.analog-stereo','Orchid X','analog-output');
+    sinks.push(unknown);
+    const candidate = mixerOutputs(mixer,[0])[1];
+    assert(candidate?.usbKey===unknown.get_name() && !candidate.wired,'Unknown USB device misclassified');
+    const saved = mixerOutputs(mixer,[0],[candidate.usbKey])[1];
+    assert(saved.wired?.name==='Orchid X' && saved.usbKey===candidate.usbKey,'USB preference ignored');
+}
 async function until(check) {
     for (let attempt=0;attempt<60;attempt++) {
         if (check()) break;
@@ -532,6 +575,7 @@ export async function probe(ext) {
             ext.syncWired([]);
             await wait(300);
             assert(!ext.headset, 'Unplug did not dismiss wired connection');
+            await checkUsbAudio(ext,assert);
             ext.wired = previousWired;
             const buds = {event:'connect',id:1,name:'OnePlus Buds 4'};
             ext.headsetNotice(buds);

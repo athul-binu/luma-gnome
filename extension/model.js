@@ -1,13 +1,26 @@
 // Pure policy, shared by the Shell UI and the regression suite.
-export function wiredHeadset(sink, card, port, description, form) {
+// PulseAudio and PipeWire often put the product name only in the sink ID.
+// Separate words at underscores too, so e.g. "_DSP_2020" has a DSP token.
+const earDevice = /\b(?:head\s?(?:phones?|sets?)|ear\s?(?:phones?|buds?|pieces?)|in\s?ears?|iems?|airpods?|buds)\b/i;
+const usbAudio = /\b(?:dsp|dacs?|usb(?: c)? audio|(?:audio|type c|usb c) (?:adapter|dongle))\b/i;
+const otherOutput = /speaker|sound\s?bar|hdmi|display\s?port|spdif|iec958|microphone|webcam|dock(?:ing)?\b|monitor|conference|audio interface|line out/i;
+
+export function wiredHeadset(sink, card, port, description, form, metadata = {}) {
     // BlueZ has its own battery-aware connection path. Ignore virtual sinks too.
     if (!sink?.startsWith('alsa_output.')) return null;
-    const usb = sink.startsWith('alsa_output.usb-');
+    const usb = sink.startsWith('alsa_output.usb-') || /\/usb\d+\//.test(metadata.sysfs ?? '');
     const jack = /headphone|headset/i.test(port);
-    if (!jack && (!usb || /speaker|hdmi|displayport|spdif|iec958|microphone|webcam/i.test(
-        [port, form, description, sink].join(' ')))) return null;
-    if (!jack && !/headphone|headset|earphone|in[-_ ]ear|\biems?\b|\bdac\b|usb[-_ ]audio|audio[-_ ]adapter/i.test(
-        [form, description].join(' '))) return null;
+    if (!jack) {
+        if (!usb) return null;
+        const labels = [port, form, description, metadata.device, metadata.stream,
+            sink.replace(/^alsa_output\.(?:usb-)?/, '')].join(' ').replace(/[-_.\s]+/g,' ')
+            .replace(/\bin ?ear monitors?\b/gi,'IEM');
+        // A generic speaker icon is common on real IEMs. Only use icons as
+        // positive evidence, and give explicit speaker/dock labels priority.
+        if (otherOutput.test(labels)) return null;
+        if (!metadata.remembered && !earDevice.test(labels) && !usbAudio.test(labels) &&
+            !earDevice.test((metadata.icons ?? '').replace(/[-_.]+/g,' '))) return null;
+    }
     return {
         id: 'wired:' + card,
         name: usb && description ? description : 'Wired IEM',

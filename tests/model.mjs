@@ -10,6 +10,30 @@ assert.equal(wiredHeadset(usb, 51, 'analog-output', 'USB Audio DAC', null).conne
 assert.equal(wiredHeadset(usb, 51, 'analog-output-headphones', 'FiiO KA11', null).name, 'FiiO KA11');
 assert.equal(wiredHeadset(usb, 51, 'analog-output', 'USB Audio Speakers', 'speaker'), null);
 assert.equal(wiredHeadset(usb, 51, 'hdmi-output-0', 'USB Audio', null), null);
+const chu = 'alsa_output.usb-KTMicro_Chu2_DSP_2020-02-20-0000-0000-0000-00.analog-stereo';
+assert.deepEqual(wiredHeadset(chu,52,'analog-output','Chu2 DSP Analog Stereo',null),
+    {id:'wired:52',name:'Chu2 DSP Analog Stereo',connection:'USB audio'});
+for (const [id,name,metadata] of [
+    [chu,'Analog Stereo',{}],
+    [usb,'Aurora DSP',{}],
+    [usb,'USB-C Earphones',{}],
+    [usb,'In_Ear Monitors',{}],
+    [usb,'USB Audio',{}],
+    [usb,'Studio Earbuds',{}],
+    [usb,'Type-C Adapter',{}],
+    [usb,'Analog Stereo',{stream:'Travel IEM'}],
+    [usb,'Analog Stereo',{icons:'audio-headphones-symbolic'}],
+    ['alsa_output.usb-Vendor_Mini_DAC-00.analog-stereo','Stereo',{}],
+    ['alsa_output.platform-audio.stereo','USB-C Audio',{sysfs:'/devices/pci/usb3/3-1/sound/card2'}],
+]) assert.equal(wiredHeadset(id,52,'analog-output',name,'unknown',metadata)?.connection,'USB audio',name);
+for (const name of ['USB Audio Dock','DSP Speakers','USB Audio Microphone','Webcam DSP',
+    'USB-C Audio Interface','HDMI Monitor','USB Audio Soundbar','USB Audio Conference']) {
+    assert.equal(wiredHeadset(usb,52,'analog-output',name,null,{remembered:true}),null,name);
+}
+assert.equal(wiredHeadset(usb,52,'analog-output','Orchid X',null),null);
+assert.equal(wiredHeadset(usb,52,'analog-output','Orchid X',null,{remembered:true}).name,'Orchid X');
+assert.equal(wiredHeadset(onboard,50,'analog-output','Internal DSP',null,{remembered:true}),null);
+assert.equal(wiredHeadset('virtual_output.usb-DSP',52,'analog-output','USB Audio',null),null);
 const app = id => ({get_id:()=>id});
 const pins = Array.from({length:10},(_,i)=>app('pin'+i));
 const win = monitor => ({get_monitor:()=>monitor});

@@ -517,7 +517,7 @@ export class Flow {
         const mixer = this.mixer;
         const sink = mixer.get_default_sink();
         const max = mixer.get_vol_max_norm();
-        const outputs = soundOutputs(mixer);
+        const outputs = soundOutputs(mixer,this.owner.settings);
         const output = outputs.find(device=>device.active);
         for (const signal of ['active-output-update','default-sink-changed','default-source-changed',
             'output-added','output-removed']) this.watch(mixer,signal,()=>this.refresh());
@@ -544,6 +544,17 @@ export class Flow {
         for (const device of outputs)
             this.option(device.name,device.headphones?'audio-headphones-symbolic':'audio-speakers-symbolic','',
                 device.select,device.active);
+        const current = outputs.find(device=>device.active);
+        if (current?.usbKey) {
+            const settings = this.owner.settings;
+            const key = current.usbKey;
+            this.option('Treat as wired headphones','audio-headphones-symbolic','Remember this USB output',()=>{
+                const saved = new Set(settings.get_strv('usb-iems'));
+                if (!saved.delete(key)) saved.add(key);
+                settings.set_strv('usb-iems',[...saved]);
+                this.refresh();
+            },settings.get_strv('usb-iems').includes(key));
+        }
         this.option('Microphone','audio-input-microphone-symbolic','Input level and mute',()=>this.pane.jump('sound'));
         this.settingsLink('Sound settings','sound');
     }

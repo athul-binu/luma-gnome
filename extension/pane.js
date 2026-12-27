@@ -770,7 +770,7 @@ export class Pane {
 
     sound() {
         const mixer = this.owner.mixer;
-        const outputs = soundOutputs(mixer);
+        const outputs = soundOutputs(mixer,this.owner.settings);
         const current = outputs.find(output=>output.active);
         const max = mixer.get_vol_max_norm();
         const sink = mixer.get_default_sink();

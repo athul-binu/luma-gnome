@@ -174,7 +174,9 @@ Click outside an open widget to dismiss it. Click another Luma control to switch
 
 ## Privacy and recovery
 
-Wired alerts use GNOME's audio events. The 3.5 mm jack reports plug presence only, so any wired headphones appear as **Wired IEM**. For USB-C, Luma shows the adapter name when available. Plugging earphones into an already connected adapter triggers an alert only if the adapter reports the jack change.
+Wired alerts use GNOME's audio events. The 3.5 mm jack reports plug presence only, so any wired headphones appear as **Wired IEM**. Luma recognizes USB-C IEMs, DSP earphones and DACs from the output name, port and device details, even when another output stays selected. Plugging earphones into an already connected adapter triggers an alert only if the adapter reports the jack change.
+
+If a USB-C IEM reports only a model name, select it in **Flow → Sound output** and enable **Treat as wired headphones**. Luma remembers that USB output locally. Disconnect and reconnect the USB device to see the alert. Use the same option to forget it. This option appears only for USB outputs Luma cannot identify automatically.
 
 Luma listens for BlueZ connection events and shows the device name and available battery readings. For paired earbuds it tries the Fast Pair battery stream, then the OnePlus, OPPO or realme battery query when the device advertises the corresponding service. The helper closes the link after this brief read. The card can show a single BlueZ percentage or just the connection state when individual levels are unavailable. Closed cases often omit their reading. [QuickBuds protocol reference](https://github.com/spizganed/QuickBuds/blob/main/docs/OPPO-PROTOCOL.md)
 
