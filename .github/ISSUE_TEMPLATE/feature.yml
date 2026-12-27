@@ -1,0 +1,23 @@
+name: Suggest a feature
+description: Explain a daily task Luma could make easier.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the steps you take today and where you lose time or context.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: How should it work in Luma?
+      description: Explain what you would click or press and what you would expect to see.
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: How would you know it works?
+      description: Give one example a tester could try. Mention keyboard, accessibility, privacy or multi-monitor needs if relevant.

@@ -23,7 +23,10 @@ if [[ "$HOME" == /tmp/luma-session.*/home && "$HOME" = "$RUN/home" && -n "$DBUS_
         for font in "$LUMA_FONTS"/BearSansUI*.otf; do ln -s "$font" "$XDG_DATA_HOME/fonts/"; done
     fi
     gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com']"
-    if [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
+    if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
+        choices=$(/usr/bin/python3 -B -c 'import json,sys;sys.path.insert(0,sys.argv[1]);from onboarding import DEFAULTS;print(json.dumps(DEFAULTS))' "$ROOT/tools")
+        /usr/bin/python3 -B "$ROOT/tools/install.py" --first-run <<< "$choices"
+    elif [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
         mkdir "$RUN/project"
         cp -r "$ROOT/tools" "$ROOT/extension" "$RUN/project/"
         sed -i 's/Headsets(dbus.SystemBus()/Headsets(dbus.SessionBus()/' "$RUN/project/extension/readings.py"
@@ -52,7 +55,7 @@ PY
     export WAYLAND_DISPLAY=luma-test GDK_BACKEND=wayland
     DEST="$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
     DEST="$DEST/releases/$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["luma-build"])' "$DEST/metadata.json")"
-    if [[ -z "${LUMA_RELOAD_TEST:-}" && -e "$ROOT/tests/probe.js" ]]; then
+    if [[ -z "${LUMA_SETUP_TEST:-}" && -z "${LUMA_RELOAD_TEST:-}" && -e "$ROOT/tests/probe.js" ]]; then
         # Feed the same status-line protocol Claude Code supplies, using only fixture data.
         /usr/bin/python3 -B "$DEST/claude_connect.py" connect
         now=$(date +%s)
@@ -86,6 +89,25 @@ gnome-shell --headless --wayland --no-x11 "${session_args[@]}" --force-animation
    --virtual-monitor 1920x1080@144 --virtual-monitor 1920x1080@144 --virtual-monitor 1366x768@60 >"$RUN/shell.log" 2>&1 &
 shell=$!
 trap 'kill "$shell" 2>/dev/null || true' EXIT
+if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
+    for n in $(seq 1 60); do
+        sleep .5
+        kill -0 "$shell" 2>/dev/null || { tail -30 "$RUN/shell.log"; exit 1; }
+        info=$("$HOME/.local/bin/luma-desktop" status)
+        if [[ "$info" == *'"active": true'* && "$info" == *'"handover": true'* ]]; then break; fi
+    done
+    echo "$info"
+    [[ "$info" == *'"active": true'* && "$info" == *'"handover": true'* && "$info" == *'"pending": false'* ]]
+    test "$(gsettings --schemadir "$DEST/schemas" get org.gnome.shell.extensions.luma clipboard-enabled)" = false
+    /usr/bin/python3 -B "$ROOT/tools/uninstall.py" --yes
+    test ! -e "$HOME/.local/bin/luma-desktop"
+    test ! -e "$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
+    test ! -e "$XDG_STATE_HOME/luma/handover.json"
+    disabled=$(gsettings get org.gnome.shell disabled-extensions)
+    [[ "$disabled" != *ubuntu-dock* ]]
+    echo 'GNOME activation, handover and removal passed'
+    exit 0
+fi
 if [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
     /usr/bin/python3 -B "$ROOT/tests/reload.py"
     exit

@@ -35,8 +35,10 @@ class UpdateTests(unittest.TestCase):
     def test_online_check_and_apply_pin_the_same_revision(self):
         self.package()
         def get(host, path, limit):
-            if 'git/ref/' in path:
-                return json.dumps(dict(object=dict(sha=self.revision))).encode()
+            if path.endswith('/releases/latest'):
+                return json.dumps(dict(tag_name='v1.0.0',draft=False,prerelease=False)).encode()
+            if path.endswith('/git/ref/tags/v1.0.0'):
+                return json.dumps(dict(object=dict(type='commit',sha=self.revision))).encode()
             self.assertIn(self.revision,path)
             if host == 'api.github.com':
                 return json.dumps(self.version).encode()
@@ -48,12 +50,40 @@ class UpdateTests(unittest.TestCase):
                 patch.object(deploy,'deploy',return_value=True) as install:
             info = update.run(self.root,check=True)
             self.assertEqual(info['state'],'available')
-            self.assertEqual(network.call_count,2)
+            self.assertEqual(network.call_count,3)
             install.assert_not_called()
             result = update.run(self.root,expected=info['revision'])
             self.assertEqual(result['state'],'updated')
             install.assert_called_once_with(self.root/'package/extension',
                                              self.root/'package/tools/loader.js',self.version,update=True)
+
+    def test_annotated_release_tags_and_unpublished_builds(self):
+        tag = 'd'*40
+        fetch = Mock(side_effect=[json.dumps(dict(object=dict(type='tag',sha=tag))),
+                                  json.dumps(dict(object=dict(type='commit',sha=self.revision)))])
+        release = dict(tag_name='v1.0.0',draft=False,prerelease=False)
+        self.assertEqual(update.release_commit(fetch,release),self.revision)
+        fetch.assert_called_with(update.API+'/git/tags/'+tag)
+        for change in [dict(prerelease=True),dict(draft=True),dict(tag_name='../heads/main')]:
+            with self.assertRaises(update.UpdateError):
+                update.release_commit(fetch,{**release,**change})
+        self.assertEqual(fetch.call_count,2)
+
+    def test_no_release_never_falls_back_to_main(self):
+        with patch.object(update,'public_get',side_effect=PermissionError) as network, \
+                patch.object(update.shutil,'which',return_value=None), \
+                patch.object(update,'git_snapshot') as clone:
+            with self.assertRaisesRegex(update.UpdateError,'No stable release'):
+                update.github(self.root)
+            self.assertTrue(network.call_args.args[1].endswith('/releases/latest'))
+            clone.assert_not_called()
+
+    def test_development_requires_explicit_selection(self):
+        with patch.object(update,'public_get',side_effect=[
+                json.dumps(dict(object=dict(sha=self.revision))),json.dumps(self.version)]) as network:
+            candidate,revision,_ = update.github(self.root,development=True)
+            self.assertTrue(network.call_args_list[0].args[1].endswith('/git/ref/heads/main'))
+            self.assertEqual((candidate,revision),(self.version,self.revision))
 
     def test_no_downgrade_or_unreviewed_change(self):
         download = Mock()

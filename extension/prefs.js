@@ -97,7 +97,7 @@ function updatesPage(tab, window, extension) {
         description:'Updates run on request and reload the bar without closing your apps.'});
     tab.add(group);
     const online = new Adw.ActionRow({title:'Check GitHub',
-        subtitle:'Uses athul-binu/luma-gnome on main. Private access requires an authorized GitHub CLI or Git sign-in.'});
+        subtitle:'Checks the latest stable Luma release. Private releases require an authorized GitHub CLI.'});
     const local = new Adw.ActionRow({title:'Update from a ZIP',
         subtitle:'Works offline without Git. Only choose packages you trust. They run in GNOME Shell.'});
     const status = new Adw.ActionRow({title:'Installed · v'+extension.metadata.version,

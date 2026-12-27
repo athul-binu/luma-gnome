@@ -2,9 +2,11 @@
 
 <p align="center"><strong>GNOME Shell 46 &amp; 50</strong> &nbsp;·&nbsp; Ubuntu 24.04 &amp; 26.04 &nbsp;·&nbsp; Wayland</p>
 
-<p align="center"><a href="#build-and-tests">Install</a> &nbsp;·&nbsp; <a href="#everyday-controls">Shortcuts</a> &nbsp;·&nbsp; <a href="#appearance-and-motion">Customize</a> &nbsp;·&nbsp; <a href="#screenshots">Gallery</a> &nbsp;·&nbsp; <a href="#updates-and-recovery">Restore</a></p>
+<p align="center"><a href="SETUP.md">Install</a> &nbsp;·&nbsp; <a href="#everyday-controls">Shortcuts</a> &nbsp;·&nbsp; <a href="#appearance-and-motion">Customize</a> &nbsp;·&nbsp; <a href="#screenshots">Gallery</a> &nbsp;·&nbsp; <a href="#updates-and-recovery">Restore</a></p>
 
 Luma replaces the GNOME panel and Ubuntu Dock with a floating bar on each display. Pin an app once and launch it from any screen. Each bar shows the windows on its own monitor and hides independently.
+
+[Setup and removal](SETUP.md) · [Compatibility](#compatibility) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Inside the clock
 
@@ -97,7 +99,11 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py --install-deps
 
 ## Updates and recovery
 
-### First install or upgrade from v33 and earlier
+### Graphical setup
+
+Extract a trusted ZIP and run **Luma Setup.sh** from the extracted folder. Choose a position, widgets and privacy preferences before installing. Reopen setup to update or remove Luma. [Setup and removal guide](SETUP.md)
+
+### Command-line installation
 
 Extract a trusted Luma v34 or newer ZIP and run this once from its Luma directory. It installs the updater and the extension. On first install or when upgrading from v28 or earlier, sign out and back in once to start the loader.
 
@@ -117,11 +123,11 @@ luma-desktop update
 luma-desktop update --file ~/Downloads/Luma-Ubuntu.zip
 ```
 
-The online updater reads `athul-binu/luma-gnome` on GitHub's `main` branch. While the repository is private, use an already authorized GitHub CLI or Git credential helper. If you do not have repository access, get the ZIP from the maintainer. The ZIP option works offline without Git or a GitHub account. Luma never checks for updates in the background.
+The online updater checks the latest published stable GitHub release on request. Private releases require an authorized GitHub CLI. If no release is visible, use a trusted ZIP from the maintainer. ZIP updates work offline and are also how testers can try a beta. Developers can explicitly select the main branch with `luma-desktop update --development --check` and `luma-desktop update --development`.
 
 The updater only installs a higher version. It checks compatibility and dependencies, stages the files, and hot-reloads the bars, styles, settings schema and readings helper when the current loader supports it. Your apps stay open. Luma closes open popovers and keeps clipboard history and its paused state in memory. Reopen the preferences window to pick up preferences changes. If Luma is inactive or the loader changed, the updater reports that a new sign-in is needed.
 
-For maintainers, increase `version` in `extension/metadata.json` for each update and publish the tested revision on `main` or distribute the ZIP built with `tools/package.py`. To load local edits at the same version, run `tools/install.py` from the source directory.
+For maintainers, increase `version` in `extension/metadata.json` for each upgrade, including a stable release following a beta. Build the ZIP and checksum with `/usr/bin/python3 -B tools/package.py --release` from a clean checkout of the tested revision. Publish the release at that exact tag. To load local edits at the same version, run `tools/install.py` from the source directory.
 
 Each distinct build has its own folder so GNOME can load changed imports even at the same version number. Identical installs skip the switch. If importing or starting the new code fails during a live update, the installer restores the previous release. GNOME caches imported JavaScript until sign-out. Changes to the small Shell loader itself still require a new session.
 
@@ -179,6 +185,17 @@ gsettings --schemadir "$schemas" set org.gnome.shell.extensions.luma cities "['A
 ```
 
 The helper uses the Codex CLI app server to request account rate limits using the profile configured during installation. It does not open chat logs or credential files itself. The CLI may contact the account service. A successful limit reading is reused for five minutes. No polling runs for metrics hidden everywhere. On resume, CPU starts with two new samples. The helper reads local network addresses for More and collects process names when the CPU or RAM detail is visible.
+
+## Compatibility
+
+| Environment | Current test coverage |
+| --- | --- |
+| Ubuntu 26.04 · GNOME Shell 50 · Wayland | Graphical setup, activation, desktop handover and removal passed in isolated sessions. |
+| Ubuntu 24.04 · GNOME Shell 46 · Wayland | Activation and removal passed with Ubuntu 24.04 Shell and Mutter packages on a 26.04 host. The mixed environment logged runtime warnings. A clean 24.04 desktop check remains open. |
+| Other GNOME versions and Xorg | Outside the current test matrix. |
+| GPU monitoring | NVIDIA with NVML. CPU and memory work independently. |
+| Wired and Bluetooth audio | 3.5 mm jack, recognized USB audio adapters and Bluetooth connection events. Battery detail depends on the device. |
+| Multiple displays | Tested with three virtual displays. Physical hotplug and fractional scaling need broader testing. |
 
 ## Build and tests
 

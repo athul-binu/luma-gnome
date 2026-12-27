@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""User-initiated updates from Luma's GitHub main branch or a trusted ZIP."""
+"""User-initiated updates from a published GitHub release or a trusted ZIP."""
 import argparse
 import hashlib
 import http.client
@@ -70,31 +70,54 @@ def command(args, cwd, output=subprocess.PIPE):
     return result.stdout
 
 
-def github(directory):
+def release_commit(fetch, release):
+    """Resolve lightweight and annotated release tags to an exact commit."""
+    tag = release.get('tag_name', '')
+    if (release.get('draft') is not False or release.get('prerelease') is not False
+            or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}', tag)):
+        raise UpdateError('Invalid stable release. Choose a trusted Luma ZIP.')
+    obj = json.loads(fetch(f'{API}/git/ref/tags/{tag}'))['object']
+    if obj['type'] == 'tag' and re.fullmatch('[0-9a-f]{40}', obj['sha']):
+        obj = json.loads(fetch(f"{API}/git/tags/{obj['sha']}"))['object']
+    if obj['type'] != 'commit':
+        raise UpdateError('The release tag does not identify a commit.')
+    return obj['sha']
+
+
+def github(directory, development=False):
     """Resolve one revision and use it for both the check and download."""
-    ref = f'{API}/git/ref/heads/main'
+    ref = f'{API}/git/ref/heads/main' if development else f'{API}/releases/latest'
     client = 'https'
+    gh = ['gh','api','--hostname','github.com','-H','Accept: application/vnd.github.raw+json']
+
+    def fetch(path):
+        if client == 'gh':
+            return command([*gh,path],directory)
+        return public_get('api.github.com',path,256*1024)
+
     try:
-        head = public_get('api.github.com',ref,256*1024)
+        head = fetch(ref)
     except PermissionError:
         # Authentication stays inside the user's existing GitHub or Git client.
-        gh = ['gh','api','--hostname','github.com','-H','Accept: application/vnd.github.raw+json']
         head = None
         if shutil.which('gh'):
             try:
-                head = command([*gh,ref],directory)
                 client = 'gh'
+                head = fetch(ref)
             except UpdateError:
-                pass
+                client = 'https'
         if not head:
+            if not development:
+                raise UpdateError('No stable release is visible. For private access, sign in with GitHub CLI or choose a trusted ZIP.')
             if not shutil.which('git'):
                 raise UpdateError(ACCESS_ERROR)
             return git_snapshot(directory)
-    revision = json.loads(head)['object']['sha']
+    data = json.loads(head)
+    revision = data['object']['sha'] if development else release_commit(fetch, data)
     if not re.fullmatch('[0-9a-f]{40}',revision):
         raise UpdateError('GitHub returned an invalid revision.')
     path = f'{API}/contents/extension/metadata.json?ref={revision}'
-    raw = command([*gh,path],directory) if client == 'gh' else public_get('api.github.com',path,65536)
+    raw = fetch(path)
 
     def download(dest):
         if client == 'gh':
@@ -169,12 +192,12 @@ def unpack(archive, directory):
     return meta
 
 
-def run(directory, *, archive=None, check=False, expected=None):
+def run(directory, *, archive=None, check=False, expected=None, development=False):
     import deploy
     current = deploy.installed_metadata()['version']
     source = directory/'package'
     if archive is None:
-        candidate, revision, download = github(directory)
+        candidate, revision, download = github(directory, development=development)
     else:
         # Check and apply the exact bytes selected in Settings, even if a file
         # at the same path is replaced between clicks.
@@ -213,7 +236,9 @@ def run(directory, *, archive=None, check=False, expected=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check',action='store_true',help='Check for updates without installing')
-    parser.add_argument('--file',type=Path,metavar='ZIP',help='Install a local ZIP from a trusted source')
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--file',type=Path,metavar='ZIP',help='Install a local ZIP from a trusted source')
+    source.add_argument('--development',action='store_true',help='Use the development branch instead of a stable release')
     parser.add_argument('--json',action='store_true',help='Output the result as JSON')
     parser.add_argument('--expect',help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -222,7 +247,7 @@ def main():
         if os.geteuid() == 0:
             raise UpdateError('Run the update as your desktop user.')
         with tempfile.TemporaryDirectory(prefix='luma-update-') as temp:
-            result = run(Path(temp),archive=args.file,check=args.check,expected=args.expect)
+            result = run(Path(temp),archive=args.file,check=args.check,expected=args.expect,development=args.development)
     except (UpdateError,RuntimeError) as exc:
         result = dict(state='error',message=str(exc))
     except (ImportError,subprocess.CalledProcessError):

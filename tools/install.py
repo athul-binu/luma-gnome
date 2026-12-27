@@ -19,6 +19,7 @@ def preflight():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--check', action='store_true', help='Check dependencies without installing anything')
+    mode.add_argument('--first-run', action='store_true', help=argparse.SUPPRESS)
     mode.add_argument('--install-deps', action='store_true',
                       help='Offer to install missing Ubuntu packages before installing Luma')
     args = parser.parse_args()
@@ -47,12 +48,13 @@ def preflight():
         sys.exit('Required dependencies are unavailable. Luma was not changed.')
     if args.check:
         sys.exit(0)
+    return args
 
 
 metadata = json.loads((SOURCE/'metadata.json').read_text())
 if metadata['uuid'] != UUID:
     sys.exit('Wrong source package')
-preflight()
+args = preflight()
 # These imports must follow the checks so a missing binding has a useful error.
 from gi.repository import Gio, GLib
 import deploy
@@ -61,8 +63,17 @@ target = deploy.target_dir()
 control = Path.home()/'.local/bin/luma-desktop'
 guard = Path(GLib.get_user_config_dir())/'autostart/luma-session-check.desktop'
 for file in [control, guard]:
-    if file.exists() and '# Luma managed file' not in file.read_text():
+    if file.is_symlink() or (file.exists() and '# Luma managed file' not in file.read_text()):
         sys.exit('Existing unrelated file: ' + str(file))
+choices = {}
+if args.first_run:
+    if target.exists():
+        sys.exit('Luma is already installed. Reopen setup to manage it.')
+    from onboarding import validate
+    try:
+        choices = validate(json.load(sys.stdin))
+    except ValueError as error:
+        sys.exit(str(error))
 try:
     result = deploy.deploy(SOURCE, LOADER, metadata)
 except (OSError, RuntimeError, subprocess.CalledProcessError, GLib.Error) as error:
@@ -73,6 +84,9 @@ else:
     print('Luma reloaded.' if result else 'Luma is already up to date.')
 schemas = Gio.SettingsSchemaSource.new_from_directory(str(target/'schemas'),Gio.SettingsSchemaSource.get_default(),False)
 settings = Gio.Settings.new_full(schemas.lookup('org.gnome.shell.extensions.luma',False),None,None)
+for key, value in choices.items():
+    if not settings.set_value(key, value):
+        sys.exit('Could not save ' + key + '. Luma was not enabled.')
 if settings.get_user_value('manage-session') is None:
     settings.set_boolean('manage-session', True)
 home = os.environ.get('CODEX_HOME')
