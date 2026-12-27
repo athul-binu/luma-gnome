@@ -23,7 +23,14 @@ if [[ "$HOME" == /tmp/luma-session.*/home && "$HOME" = "$RUN/home" && -n "$DBUS_
         for font in "$LUMA_FONTS"/BearSansUI*.otf; do ln -s "$font" "$XDG_DATA_HOME/fonts/"; done
     fi
     gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com']"
-    /usr/bin/python3 -B "$ROOT/tools/install.py" 
+    if [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
+        mkdir "$RUN/project"
+        cp -r "$ROOT/tools" "$ROOT/extension" "$RUN/project/"
+        sed -i 's/Headsets(dbus.SystemBus()/Headsets(dbus.SessionBus()/' "$RUN/project/extension/readings.py"
+        /usr/bin/python3 -B "$RUN/project/tools/install.py"
+    else
+        /usr/bin/python3 -B "$ROOT/tools/install.py"
+    fi
     if [[ -n "${LUMA_STRESS:-}" ]]; then
         mkdir -p "$HOME/.local/bin"
         install -m 0700 "$ROOT/tests/fixture-codex.py" "$HOME/.local/bin/codex"
@@ -44,10 +51,8 @@ PY
     printf '[Desktop Entry]\nType=Application\nName=Luma Fixture\nExec=/usr/bin/python3 %s/fixture.py\nStartupWMClass=org.luma.Fixture\nSingleMainWindow=false\n' "$RUN" >"$XDG_DATA_HOME/applications/org.luma.Fixture.desktop"
     export WAYLAND_DISPLAY=luma-test GDK_BACKEND=wayland
     DEST="$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
-    mkdir -p "$DEST"
-
-    glib-compile-schemas --strict "$DEST/schemas"
-    if [[ -e "$ROOT/tests/probe.js" ]]; then
+    DEST="$DEST/releases/$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["luma-build"])' "$DEST/metadata.json")"
+    if [[ -z "${LUMA_RELOAD_TEST:-}" && -e "$ROOT/tests/probe.js" ]]; then
         # Route the test helper's BlueZ listener to the private bus.
         sed -i 's/Headsets(dbus.SystemBus()/Headsets(dbus.SessionBus()/' "$DEST/readings.py"
         cp "$ROOT/tests/probe.js" "$DEST"
@@ -76,6 +81,10 @@ gnome-shell --headless --wayland --no-x11 "${session_args[@]}" --force-animation
    --virtual-monitor 1920x1080@144 --virtual-monitor 1920x1080@144 --virtual-monitor 1366x768@60 >"$RUN/shell.log" 2>&1 &
 shell=$!
 trap 'kill "$shell" 2>/dev/null || true' EXIT
+if [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
+    /usr/bin/python3 -B "$ROOT/tests/reload.py"
+    exit
+fi
 for n in $(seq 1 390); do
     sleep .4
     kill -0 "$shell" 2>/dev/null || break

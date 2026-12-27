@@ -167,8 +167,8 @@ export class Bar {
         const quick = this.island(this.right);
         this.networkIcon = icon('network-wireless-signal-excellent-symbolic');
         this.batteryIcon = icon('battery-symbolic');
-        this.quick = button('Wi-Fi, Bluetooth, power and brightness',
-            row(this.networkIcon, this.batteryIcon), b => owner.native(this, 'quickSettings', b), 'lu-mini');
+        this.quick = button('Flow quick controls',
+            row(this.networkIcon, this.batteryIcon), b => owner.open(this, 'flow', b), 'lu-mini');
         this.quick.connect('scroll-event', (_b, event) => owner.volumeScroll(event));
         quick.add_child(this.quick);
         this.root.connect('enter-event', (_actor, event) => {

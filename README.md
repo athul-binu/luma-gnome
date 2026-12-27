@@ -2,7 +2,7 @@
 
 <p align="center"><strong>GNOME Shell 46 &amp; 50</strong> &nbsp;·&nbsp; Ubuntu 24.04 &amp; 26.04 &nbsp;·&nbsp; Wayland</p>
 
-<p align="center"><a href="#build-and-tests">Install</a> &nbsp;·&nbsp; <a href="#everyday-controls">Shortcuts</a> &nbsp;·&nbsp; <a href="#appearance-and-motion">Customize</a> &nbsp;·&nbsp; <a href="#screenshots">Gallery</a> &nbsp;·&nbsp; <a href="#sign-in-and-recovery">Restore</a></p>
+<p align="center"><a href="#build-and-tests">Install</a> &nbsp;·&nbsp; <a href="#everyday-controls">Shortcuts</a> &nbsp;·&nbsp; <a href="#appearance-and-motion">Customize</a> &nbsp;·&nbsp; <a href="#screenshots">Gallery</a> &nbsp;·&nbsp; <a href="#updates-and-recovery">Restore</a></p>
 
 Luma replaces the GNOME panel and Ubuntu Dock with a floating bar on each display. Pin an app once and launch it from any screen. Each bar shows the windows on its own monitor and hides independently.
 
@@ -26,6 +26,14 @@ Open **More → Luma settings** to choose the top or bottom edge and adjust the 
 
 Hover over the center clock to open Today. Click to pin it open. The panel expands from the selected edge and the groups on either side slide apart. A brief blur clears as the controls appear. GNOME’s reduced-motion setting skips the animation. The greeting uses your local time and Ubuntu profile name. Bar colors follow the wallpaper and the player picks up cover colors. The interface uses Bear Sans UI and Bear Sans UI Heading from the existing local font installation. [Watch the transition](previews/clock-morph.gif)
 
+## Flow quick controls
+
+Click the network and battery pill or use the GNOME quick-settings shortcut (normally **Super + S**). On a connection tile, click the round icon to toggle the connection and the label or arrow for devices and networks. Escape goes back one page and closes the main panel. Clicking outside dismisses the panel.
+
+Click **Brightness** to adjust the displays GNOME and the installed brightness extensions expose. Select a display under **Brightness on main panel** to remember it across sessions. Click **Sound** to switch outputs, the speaker icon to mute, or **Mic** to toggle the microphone. The top row opens battery profiles, screenshot capture, settings, lock and power actions. **More** includes keyboard layouts, airplane mode, GSConnect and the system tray when available. **Additional GNOME controls** opens the original menu for extensions that supply their own controls.
+
+[Flow](previews/flow.png) · [Light appearance](previews/flow-light.png) · [Display selection](previews/flow-displays.png)
+
 ## Weather, calendar and alerts
 
 - **Weather** shows Thiruvananthapuram by default. Click the forecast card for the next six hours, apparent temperature, rain probability and six more days. During playback use Weather beside Calendar and Alerts. More also opens Weather. Change the city or clear it in Luma settings. City searches and forecasts use [Open-Meteo](https://open-meteo.com/). One background worker shares results across displays for 30 minutes and retries failed requests after five minutes when needed.
@@ -39,13 +47,22 @@ During playback the center shows artwork, title, a moving playback indicator and
 
 The helper loads local JPEG, PNG or WebP covers and recognized Spotify image IDs over HTTPS from i.scdn.co. It sends no credentials or song titles and follows no redirects. It caches up to three small covers in memory. Image downloads have a 4 MiB limit, and decoded covers are limited to 12 megapixels. The version 2 image features require system Python Pillow. No music is downloaded.
 
-## Sign-in and recovery
+## Updates and recovery
 
-After installation or an upgrade, save your work, sign out of Ubuntu and sign back in once. GNOME reads the updated extension compatibility information and code at sign-in. Use the following commands in Terminal.
+On first install or when upgrading from v28 or earlier, sign out and back in once to start the v29 loader. For later updates, run the installer from the updated Luma directory in your unlocked session.
+
+```sh
+env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py
+```
+
+The installer switches the running bars, styles, settings schema and readings helper automatically. Your apps stay open. Luma closes open popovers and keeps clipboard history and its paused state in memory. Reopen the preferences window to pick up preferences changes. Editing the source alone has no effect until you run the installer.
+
+Each distinct build has its own folder so GNOME can load changed imports even at the same version number. Identical installs skip the switch. If importing or starting the new code fails during a live update, the installer restores the previous release. GNOME caches imported JavaScript until sign-out. Changes to the small Shell loader itself still require a new session.
 
 | Command | Result |
 | --- | --- |
-| `~/.local/bin/luma-desktop status` | Reports whether GNOME has discovered, enabled and activated Luma. |
+| `~/.local/bin/luma-desktop status` | Shows running and installed versions, the live build ID and whether an update is pending. After activation, expect `hot_reload` to be true and `pending` to be false. |
+| `~/.local/bin/luma-desktop reload` | Asks the running loader to apply the installed build. Already active builds are left alone. |
 | `~/.local/bin/luma-desktop restore` | Disables Luma and restores previous integrations, keeping Luma files and pins. |
 | `~/.local/bin/luma-desktop enable` | Requests activation again. A fresh discovery requires a sign-in. |
 
@@ -65,7 +82,7 @@ Click outside an open widget to dismiss it. Click another Luma control to switch
 | Switch workspaces | Click or scroll the workspace indicator. Existing **Super + Page Up / Page Down** bindings remain unchanged. |
 | Clipboard | Press **Ctrl + F9**. Pick an item to copy it, then paste normally. A star saves or removes a pin. Pause stops capture. Clear recent keeps pins. |
 | Clock and music | Hover or click the center capsule for playback controls, date, calendar, notifications and world clocks. The expanded panel draws a slow gradient from the cover colors behind the player and widgets. The gradient settles when paused or when GNOME animations are disabled. |
-| System | Scroll over the rightmost controls for volume. Click for native Wi-Fi, Bluetooth, audio, battery and power controls. Open **More** for sound, microphone, brightness, screenshots, storage, IP and other readings. |
+| System | Scroll over the rightmost controls for volume. Click the network and battery pill for Flow. The separate sound pill opens the sound panel directly. |
 | Activity | Click CPU, GPU or RAM for the metric's detail view. CPU process percentages are relative to one logical CPU. GPU reports the first NVIDIA GPU. |
 | Codex | The outer blue ring and percentage show usage for the first quota window. A lighter inner ring shows usage for the second window when available. Click the pill for remaining quota and local reset times. |
 | Bluetooth headphones | Connecting headphones expands the center pill on the focused display for 5.5 seconds. Click to dismiss early. The card respects Do Not Disturb, full-screen apps and reduced motion. |
@@ -102,6 +119,7 @@ Run these from the Luma directory. The installer targets the signed-in user. It 
 ```sh
 npm test
 bash tests/isolated.sh
+LUMA_RELOAD_TEST=1 bash tests/isolated.sh
 LUMA_STRESS=1 bash tests/isolated.sh
 env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py
 ```

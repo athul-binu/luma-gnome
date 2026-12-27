@@ -22,7 +22,7 @@ const BOTH = NORMAL | Shell.ActionMode.OVERVIEW;
 const HOT = Meta.KeyBindingFlags.IGNORE_AUTOREPEAT;
 
 export default class Luma extends Extension {
-    enable() {
+    enable(previous = null) {
         this.live = true;
         this.bars = [];
         this.cleanup = [];
@@ -53,7 +53,7 @@ export default class Luma extends Extension {
                 this.pane?.update(key);
             });
             if (this.settings.get_boolean('clipboard-enabled'))
-                this.history = new History(() => this.pane?.update('history'));
+                this.history = new History(() => this.pane?.update('history'), previous?.history);
             const listen = (obj, event, fn) => connect(obj, event, fn, this.cleanup);
             for (const key of ['pill-width','pill-height','bottom-bar','weather-city','cities',
                 'show-weather','show-cpu','show-gpu','show-ram','show-codex','show-device-name']) {
@@ -207,7 +207,7 @@ export default class Luma extends Extension {
                     launch(['/usr/bin/python3','-B',this.path + '/session.py','adopt']);
                 });
         } catch (e) {
-            this.disable();
+            this.disable(!!previous);
             throw e;
         }
     }
@@ -233,6 +233,23 @@ export default class Luma extends Extension {
 
     bind() {
         const defaults = new Gio.Settings({schema_id:'org.gnome.shell.keybindings'});
+        const quickModes = BOTH | Shell.ActionMode.POPUP;
+        const quickKey = 'toggle-quick-settings';
+        Main.wm.removeKeybinding(quickKey);
+        this.cleanup.push(()=>{
+            Main.wm.removeKeybinding(quickKey);
+            Main.wm.addKeybinding(quickKey, defaults, HOT, quickModes, ()=>Main.panel.toggleQuickSettings());
+        });
+        Main.wm.addKeybinding(quickKey, defaults, HOT, quickModes, (_display,win)=>{
+            if (this.pane?.kind === 'flow') {
+                this.close();
+                return;
+            }
+            const bar = this.target(win);
+            if (!bar || Main.sessionMode.isLocked) return;
+            if (Main.overview.visible) Main.overview.hide();
+            this.open(bar,'flow',bar.quick);
+        });
         for (let index = 0; index < 10; index++) {
             const key = index === 9 ? 'luma-tenth' : 'switch-to-application-' + (index + 1);
             if (index !== 9) Main.wm.removeKeybinding(key);
@@ -724,7 +741,11 @@ export default class Luma extends Extension {
         if (instant) for (const old of this.retired) old.finish();
     }
 
-    disable() {
+    snapshot() {
+        return {history: this.history?.snapshot()};
+    }
+
+    disable(reloading = false) {
         this.live = false;
         this.close(true);
         this.discardHome();
@@ -747,7 +768,7 @@ export default class Luma extends Extension {
         this.watched.clear();
         this.requests.clear();
         this.history = this.feed = null;
-        if (this.settings?.get_boolean('manage-session') && !Main.sessionMode.isLocked)
+        if (!reloading && this.settings?.get_boolean('manage-session') && !Main.sessionMode.isLocked)
             launch(['/usr/bin/python3','-B',this.path + '/session.py','release-if-disabled']);
     }
 }

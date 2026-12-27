@@ -8,6 +8,7 @@
   <key name="pill-height" type="i"><range min="32" max="48"/><default>38</default></key>
   <key name="pill-width" type="i"><range min="90" max="110"/><default>94</default></key>
   <key name="bottom-bar" type="b"><default>false</default></key>
+  <key name="flow-display" type="s"><default>''</default></key>
   <key name="auto-hide" type="b"><default>true</default></key>
   <key name="reveal-delay" type="i"><range min="0" max="1000"/><default>85</default></key>
   <key name="hide-delay" type="i"><range min="100" max="3000"/><default>450</default></key>

@@ -21,6 +21,34 @@ PAUSE = ('use-clipboard', 'use-primary', 'add-images', 'keep-clipboard-content')
 DIR = Path(GLib.get_user_state_dir()) / 'luma'
 SNAPSHOT = DIR / 'handover.json'
 ENABLED, DISABLED = 'enabled-extensions', 'disabled-extensions'
+RUNTIME = 'org.gnome.Shell.Extensions.LumaRuntime'
+
+
+def runtime_call(method):
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        reply = bus.call_sync('org.gnome.Shell', '/org/gnome/Shell/Extensions/LumaRuntime',
+                              RUNTIME, method, None, GLib.VariantType.new('(s)'),
+                              Gio.DBusCallFlags.NO_AUTO_START, 15000, None)
+        return json.loads(reply.unpack()[0])
+    except GLib.Error as error:
+        if method == 'Status' and any(error.matches(Gio.dbus_error_quark(), code) for code in (
+                Gio.DBusError.UNKNOWN_METHOD, Gio.DBusError.UNKNOWN_OBJECT,
+                Gio.DBusError.UNKNOWN_INTERFACE, Gio.DBusError.SERVICE_UNKNOWN,
+                Gio.DBusError.NAME_HAS_NO_OWNER)):
+            return None
+        raise
+
+
+def reload_installed(metadata, running):
+    if not running or running['loader'] != metadata['luma-loader']:
+        raise RuntimeError('The new loader needs a fresh sign-in.')
+    result = runtime_call('Reload')
+    if not result['ok']:
+        raise RuntimeError(result['error'])
+    if result['build'] != metadata['luma-build']:
+        raise RuntimeError('Luma did not activate the installed build.')
+    print('Luma reloaded.' if result['changed'] else 'Luma is already up to date.')
 
 
 def shell_info():
@@ -113,11 +141,35 @@ def release(shell, diodon):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['enable','adopt','release-if-disabled','restore','guard','status'])
+    parser.add_argument('action', choices=['enable','adopt','release-if-disabled','restore','guard','status','reload'])
     action = parser.parse_args().action
     os.umask(0o077)
     DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     shell = Gio.Settings.new('org.gnome.shell')
+    if action in ('status', 'reload'):
+        with (DIR/'install.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            metadata = json.loads(Path(__file__).with_name('metadata.json').read_text())
+            running = runtime_call('Status')
+            if action == 'reload':
+                if not running and not is_enabled(shell):
+                    raise SystemExit('Luma is disabled.')
+                try:
+                    reload_installed(metadata, running)
+                except (GLib.Error, RuntimeError) as error:
+                    raise SystemExit(str(error))
+                return
+            info = shell_info()
+            active = int(info.get('state', 0)) == 1
+            live = running or {}
+            print(json.dumps(dict(registered=bool(info), active=active, enabled=is_enabled(shell),
+                                  handover=SNAPSHOT.exists(), error=info.get('error',''),
+                                  running_version=live.get('version', info.get('version') if active else None),
+                                  installed_version=metadata['version'], hot_reload=bool(running),
+                                  build=live.get('build','')[:12],
+                                  pending=live.get('build') != metadata['luma-build'] or
+                                          live.get('loader') != metadata['luma-loader'])))
+        return
     schema = Gio.SettingsSchemaSource.get_default().lookup(DIODON, True)
     diodon = Gio.Settings.new(DIODON) if schema else None
     if action == 'guard':
@@ -144,10 +196,6 @@ def main():
             return
         info = shell_info()
         state = int(info.get('state',0))
-        if action == 'status':
-            print(json.dumps({'registered': bool(info), 'active': state==1, 'enabled':is_enabled(shell),
-                              'handover': SNAPSHOT.exists(), 'error':info.get('error','')}))
-            return
         if state == 1 and is_enabled(shell) and action in ('adopt','guard'):
             adopt(shell, diodon, clipboard_enabled())
         elif not is_enabled(shell) or state in (3,4) or (action=='guard' and state != 1):

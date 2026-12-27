@@ -1,5 +1,15 @@
 # Luma verification
 
+## Version 29 hot reload
+
+The private GNOME Shell 50.1 session updated three virtual displays without restarting Shell. The reload test changed an imported module alone, changed CSS alone, read a new settings key, preserved a custom pill height and paused clipboard history, and checked that the readings service ran from the new release. Reinstalling the same code left the bars in place. A syntax error and a failure after panel takeover both restored the previous build. A version bump went live, while changing the loader reported a pending update. The test disabled Luma and verified the reload service was gone.
+
+The full desktop suite passed on rerun after one missed hover check. The model and 16 Python tests passed. GNOME Shell 46 was not available for live testing.
+
+## Version 28 Flow
+
+The GNOME Shell 50.1 test opens Flow from the bar on a 1366 × 768 display and visits the connectivity, display, audio, power, input and settings pages. It also exercises the quick-settings shortcut and restoration. A separate isolated session used simulated network, audio, display and battery states to capture the dark and light panels at opposite screen edges. It checked Wi-Fi state changes, brightness and volume updates, microphone mute, Do Not Disturb and display selection. Physical radios, monitor backlights and session power actions were not exercised.
+
 ## Version 27 fullscreen reveal, weather and preferences
 
 The isolated GNOME 50 session exercised repeated edge reveals over a fullscreen Wayland window. Tests covered resting at the edge, moving over the controls, leaving and revealing again, including a separate bottom-edge run. Weather remained visible at 48 px height and 110% width on both 1920 px displays and the 1366 px display with a tray shortcut, headphone indicator and 99+ notifications. An in-memory preferences test verified switch and delay bindings, size controls and time zone validation.

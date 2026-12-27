@@ -25,7 +25,8 @@ def measure():
             if proc.info['name'] == 'gnome-shell':
                 name = 'shell'
             elif proc.info['name'].startswith('python') and any(
-                    arg.endswith('/luma@athul.local/readings.py') for arg in proc.cmdline()[1:]):
+                    '/luma@athul.local/' in arg and arg.endswith('/readings.py')
+                    for arg in proc.cmdline()[1:]):
                 name = 'helper'
             else:
                 continue

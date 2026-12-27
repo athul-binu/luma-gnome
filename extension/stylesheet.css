@@ -181,3 +181,107 @@
 .lu-event-row .lu-value { font-size: 13px; }
 .lu-add { border-radius: 10px; background-color: rgba(232,241,255,.10); color: white; padding: 8px 10px; }
 .lu-add:focus { box-shadow: inset 0 0 0 1px #9bdcff; }
+
+/* Flow quick controls */
+.lf-panel {
+    border-radius: 29px;
+    background-gradient-direction: vertical;
+    background-gradient-start: #1a3045;
+    background-gradient-end: #0a0e19;
+    color: #f6f9ff;
+}
+.lu-flow { padding: 18px; }
+.lu-flow-content { spacing: 10px; }
+.lf-head { spacing: 6px; padding: 0 1px 5px; }
+.lf-round, .lf-option, .lf-mixer, .lf-key, .lf-link {
+    background-color: rgba(208,225,255,.098); color: #f7faff;
+}
+.lf-round, .lf-radio, .lf-key, .lf-link, .lf-option { transition-duration: 150ms; }
+.lf-round { width: 36px; height: 36px; border-radius: 18px; }
+.lf-round:focus, .lf-round:hover, .lf-key:hover, .lf-key:focus,
+.lf-option:hover, .lf-option:focus, .lf-option.on { background-color: rgba(220,235,255,.18); }
+.lf-lines { spacing: 2px; }
+.lf-avatar-disc {
+    width: 40px; height: 40px; border-radius: 20px;
+    background-gradient-direction: vertical;
+    background-gradient-start: #524caa;
+    background-gradient-end: #256866;
+}
+.lf-avatar { font-family: "Bear Sans UI Heading"; font-size: 18px; font-weight: 700; color: white; }
+.lf-profile { border-radius: 14px; }
+.lf-name, .lf-title { font-family: "Bear Sans UI Heading"; font-weight: 700; font-size: 17px; }
+.lf-title { font-size: 19px; padding: 0 5px; }
+.lf-sub { color: #c4cde1; font-size: 12px; font-weight: 500; }
+.lf-cell { color: #9befd1; }
+.lf-charge { spacing: 4px; }
+.lf-link { border-radius: 19px; }
+.lf-large { padding: 10px 12px 11px 13px; spacing: 7px; }
+.lf-radio { border-radius: 18px; width: 35px; height: 35px; background-color: rgba(222,235,255,.14); }
+.lf-arrow { border-radius: 16px; width: 25px; height: 30px; }
+.lf-link-name { font-weight: 700; font-size: 15px; }
+.lf-details { border-radius: 8px; }
+.lf-small { spacing: 8px; padding: 8px 7px 8px 10px; border-radius: 16px; }
+.lf-small .lf-radio { width: 31px; height: 31px; }
+.lf-small .lf-link-name { font-size: 13px; }
+.lf-small .lf-sub { font-size: 11px; }
+.lf-small .lf-arrow { width: 19px; }
+.lf-large.wifi.on, .lf-key.dark.on { background-color: #a9ceff; color: #111e2c; }
+.lf-large.bluetooth.on, .lf-small.on .lf-radio, .lf-key.mic.on { background-color: #99efd0; color: #111e2c; }
+.lf-large.on .lf-radio { background-color: #122334; color: #a9ceff; }
+.lf-large.bluetooth.on .lf-radio { color: #99efd0; }
+.lf-large.on .lf-sub { color: #283e53; }
+.lf-details:hover, .lf-arrow:hover, .lf-profile:hover, .lf-meter-title:hover {
+    background-color: rgba(130,153,184,.13);
+}
+.lf-link StButton:focus, .lf-profile:focus, .lf-meter-title:focus, .lf-key:focus, .lf-round:focus {
+    box-shadow: inset 0 0 0 2px rgba(131,165,225,.9);
+}
+.lf-mixer { border-radius: 20px; padding: 11px 13px 13px; spacing: 12px; }
+.lf-meter { spacing: 6px; }
+.lf-meter-title { border-radius: 7px; padding: 2px; }
+.lf-option-name { font-weight: 650; font-size: 13px; }
+.lf-option { padding: 11px 13px; border-radius: 16px; }
+.lf-slider {
+    -barlevel-height: 36px;
+    -barlevel-background-color: #40495d;
+    -barlevel-active-background-color: #ffe2a9;
+    -slider-handle-radius: 0px;
+    -barlevel-overdrive-separator-width: 0px;
+    height: 36px; padding: 0; margin: 0;
+}
+.lf-slider.sound { -barlevel-active-background-color: #a9ceff; }
+.lf-slider:focus { border-radius: 18px; box-shadow: inset 0 0 0 2px #c7e4ff; }
+.lf-percent { padding-right: 13px; color: white; font-size: 12px; font-weight: 700; }
+.lf-leading { padding-left: 12px; color: white; }
+.lf-mute { padding: 8px 10px 8px 12px; border-radius: 18px; }
+.lf-mute:hover, .lf-mute:focus { background-color: rgba(119,138,162,.28); }
+.lf-percent.on, .lf-leading.on { color: #121d31; }
+.lf-pad { spacing: 6px; }
+.lf-key { padding: 10px 0 9px; border-radius: 16px; }
+.lf-key-content { spacing: 6px; }
+.lf-key-text { font-size: 11px; font-weight: 600; }
+.lf-key.dnd.on { background-color: #cbbbff; color: #111e2c; }
+.lf-key.night.on { background-color: #ffe2a9; color: #111e2c; }
+.lf-panel.on {
+    background-gradient-start: #e0f0f6;
+    background-gradient-end: #e3e1f0;
+    color: #172030;
+}
+.lf-panel.on .lf-round, .lf-panel.on .lf-option, .lf-panel.on .lf-mixer,
+.lf-panel.on .lf-key, .lf-panel.on .lf-link { background-color: rgba(255,255,255,.75); color: #172030; }
+.lf-panel.on .lf-sub, .lf-panel.on .lu-kicker { color: #44546d; }
+.lf-panel.on .lf-cell { color: #146857; }
+.lf-panel.on .lf-large.wifi.on, .lf-panel.on .lf-key.dark.on { background-color: #a4ccff; }
+.lf-panel.on .lf-large.bluetooth.on, .lf-panel.on .lf-key.mic.on { background-color: #85e7c7; }
+.lf-panel.on .lf-small .lf-radio { background-color: #d9e4f0; }
+.lf-panel.on .lf-small.on .lf-radio { background-color: #85e7c7; }
+.lf-panel.on .lf-key.dnd.on { background-color: #cbbbff; }
+.lf-panel.on .lf-key.night.on { background-color: #ffdc97; }
+.lf-panel.on .lf-option.on, .lf-panel.on .lf-option:hover, .lf-panel.on .lf-round:hover { background-color: #c6dbf1; }
+.lf-panel.on .lf-slider { -barlevel-background-color: #bfcbda; -barlevel-active-background-color: #ffcf79; }
+.lf-panel.on .lf-slider.sound { -barlevel-active-background-color: #93bef4; }
+.lf-panel.on .lf-percent, .lf-panel.on .lf-leading { color: #172030; }
+.lf-panel .lf-percent.boundary {
+    color: white; background-color: rgba(13,23,39,.85); border-radius: 9px;
+    margin-right: 7px; padding: 1px 6px;
+}

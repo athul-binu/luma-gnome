@@ -52,6 +52,24 @@ export async function probe(ext) {
         const small = ext.bars.find(b=>b.m.width===1366);
         const wide = ext.bars.find(b=>b.m.width===1920);
         if (!wide || !small) throw Error('missing display');
+        small.quick.emit('clicked',1);
+        await wait(400);
+        const flow = ext.pane?.controls;
+        assert(flow?.page==='main' && !ext.nativeMenu,'Quick settings should open Flow');
+        assert(ext.pane.actor.width===394*small.scale && ext.pane.actor.y+ext.pane.actor.height <
+            small.m.y+small.m.height,'Flow exceeds the small monitor');
+        assert(['Wi-Fi','Bluetooth','Wired','Tether','Power mode','More'].every(s=>labels(flow.host).includes(s)),
+            'Incomplete Flow controls');
+        for (const page of ['wifi','bluetooth','wired','tether','displays','output','profiles','power','more','keyboard','settings']) {
+            flow.go(page);
+            await wait(200);
+            assert(flow.page===page && flow.host.get_n_children()>1,'Empty Flow page '+page);
+            flow.back();
+        }
+        ext.close(true);
+        // Allow the popup grab and the bar's delayed pointer check to settle.
+        await wait(600);
+        console.log('LUMA Flow pages OK');
         for (const bar of ext.bars) {
             const {clock, scale} = bar;
             assert(clock.width === 156*scale && clock.height === 38*scale, 'Idle clock size');
@@ -722,6 +740,10 @@ export async function probe(ext) {
             keyEvent(modifier,Clutter.KeyState.RELEASED);
             await wait(400);
         };
+        await chord(Clutter.KEY_Super_L,Clutter.KEY_s);
+        assert(ext.pane?.kind==='flow','Quick settings shortcut should open Flow');
+        await chord(Clutter.KEY_Super_L,Clutter.KEY_s);
+        assert(!ext.pane,'Quick settings shortcut should dismiss Flow');
         await chord(Clutter.KEY_Control_L,Clutter.KEY_F9);
         assert(ext.pane?.kind==='history','History keybinding');
         ext.close(true);

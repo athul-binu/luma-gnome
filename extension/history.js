@@ -19,9 +19,10 @@ function io(obj, name, ...args) {
 }
 
 export class History {
-    constructor(changed) {
+    constructor(changed, previous = null) {
         this.changed = changed;
-        this.entries = [];
+        this.entries = previous?.entries.slice() ?? [];
+        this.paused = previous?.paused ?? false;
         this.serial = 0;
         this.clip = St.Clipboard.get_default();
         this.dir = GLib.build_filenamev([GLib.get_user_data_dir(), 'luma', 'pins']);
@@ -30,6 +31,13 @@ export class History {
             if (type === Meta.SelectionType.SELECTION_CLIPBOARD) this.capture();
         });
         this.load();
+    }
+
+    snapshot() {
+        if (this.entries.some(item => item.busy))
+            throw new Error('Finish pinning clipboard items before updating Luma.');
+        // Pins are reloaded from disk. Private entries only cross in memory.
+        return {entries: this.entries.filter(item => !item.file), paused: this.paused};
     }
 
     async load() {

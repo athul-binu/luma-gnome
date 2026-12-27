@@ -65,7 +65,7 @@ function ink(cr, color, alpha=1) {
     const n = parseInt(color.slice(1),16);
     cr.setSourceRGBA((n>>16)/255,((n>>8)&255)/255,(n&255)/255,alpha);
 }
-function rounded(cr,x,y,w,h,r) {
+export function rounded(cr,x,y,w,h,r) {
     r = Math.min(r,w/2,h/2);
     cr.newPath();
     cr.arc(x+w-r,y+r,r,-Math.PI/2,0);

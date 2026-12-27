@@ -6,6 +6,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {soundOutputs} from './audio.js';
+import {Flow} from './flow.js';
 import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
 import {after, animate, box, button, cancel, center, connect, dispose, icon, label, launch, row} from './support.js';
 import {artworkBackdrop,capacityBar,chartTones,chip,codexIcon,coreActivity,coreGroupSize,cover,panelSurface,plot,quotaRings,quotaTones,ring,whatsappIcon} from './design.js';
@@ -15,7 +16,7 @@ import {ClockMotion} from './motion.js';
 import {Agenda,renderWeather} from './day.js';
 
 const titles = {more:'Control center', whatsapp:'WhatsApp', history:'Clipboard', apps:'On this display',
-    calendar:'Calendar',weather:'Weather',alerts:'Notifications',tray:'System tray',
+    calendar:'Calendar',weather:'Weather',alerts:'Notifications',tray:'System tray',flow:'Quick controls',
     workspaces:'Workspaces', codex:'Codex usage', stats:'System activity', display:'Brightness',
     sound:'Sound', launcher:'Applications', switcher:'Switch windows', home:'Today', preview:'Windows'};
 const flex = {x_expand: true};
@@ -70,7 +71,7 @@ export class Pane {
         this.fromClock = anchor===bar.clock && ['home','calendar','weather','alerts'].includes(kind);
         this.actor.set_pivot_point(.5, 0);
         this.actor.width = Math.min(bar.m.width - 24*this.scale,
-            (kind === 'switcher' ? 1008 : kind === 'launcher' ? 490 :
+            (kind === 'switcher' ? 1008 : kind === 'launcher' ? 490 : kind === 'flow' ? 394 :
                 ['stats','history','preview'].includes(kind) ? 400 : 360)*this.scale);
         this.title = text(titles[kind], 'lu-title');
         this.content = box('lu-stack', true);
@@ -86,7 +87,11 @@ export class Pane {
         this.dead=false;
         if (!this.built) {
             const body = box('lu-panel-body',true,{x_expand:true,y_expand:true});
-            if (this.kind === 'switcher') {
+            if (this.kind === 'flow') {
+                p.accessible_name = titles.flow;
+                body.add_style_class_name('lu-flow');
+                this.content.add_style_class_name('lu-flow-content');
+            } else if (this.kind === 'switcher') {
                 body.style = 'padding: '+switchPadding+'px;';
                 this.content.add_style_class_name('lu-switch-content');
                 p.accessible_name = titles.switcher;
@@ -116,7 +121,7 @@ export class Pane {
                     body.add_child(heading);
                 }
             }
-            if (['home','calendar','weather','more'].includes(this.kind)) {
+            if (['home','calendar','weather','more','flow'].includes(this.kind)) {
                 this.scrollBody = new St.ScrollView({overlay_scrollbars:true});
                 this.scrollBody.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
                 this.scrollBody.child = this.content;
@@ -125,7 +130,7 @@ export class Pane {
             if (this.kind === 'home') {
                 this.artworkBackdrop = artworkBackdrop(this.feed,this.scale);
                 p.add_child(this.artworkBackdrop);
-            } else if (!this.fromClock) {
+            } else if (!this.fromClock && this.kind !== 'flow') {
                 this.surface = panelSurface(this.scale);
                 this.surface.restyle(this.feed,this.slot,['weather','calendar'].includes(this.kind));
                 p.add_child(this.surface);
@@ -145,7 +150,7 @@ export class Pane {
             p.get_parent().set_child_above_sibling(p,null);
         }
         if (this.scrollBody) {
-            const reserved = this.fromClock ? 112 : 120 + this.bar.h/this.scale;
+            const reserved = this.fromClock ? 112 : (this.kind === 'flow' ? 65 : 120) + this.bar.h/this.scale;
             this.scrollBody.style = 'max-height: '+Math.floor(this.bar.m.height/this.scale-reserved)+'px;';
             this.scrollBody.vadjustment.value = 0;
         }
@@ -168,6 +173,11 @@ export class Pane {
         } else if (!this.hover) this.pin();
         if (this.motion) {
             this.motion.open(start);
+            return;
+        }
+        if (this.controls && !start) {
+            Object.assign(p,{opacity:0,scale_x:.84,scale_y:.72,translation_y:(this.bar.bottom?10:-10)*this.scale});
+            animate(p,255,{opacity:255,scale_x:1,scale_y:1,translation_y:0});
             return;
         }
         Object.assign(p, start ?? {opacity:22, scale_x:.975, scale_y:.92, translation_y:(this.bar.bottom?7:-7)*this.scale});
@@ -245,6 +255,7 @@ export class Pane {
         if (t !== Clutter.EventType.KEY_PRESS) return Clutter.EVENT_PROPAGATE;
         const key = event.get_key_symbol();
         if (key === Clutter.KEY_Escape) {
+            if (this.controls?.back()) return Clutter.EVENT_STOP;
             this.owner.close();
             return Clutter.EVENT_STOP;
         }
@@ -301,7 +312,13 @@ export class Pane {
     }
 
     jump(kind) { this.owner.open(this.bar,kind,this.anchor); }
-    native(role='quickSettings') { this.owner.native(this.bar,role,role === 'dateMenu' ? this.bar.clock : this.bar.quick); }
+    native(role) { this.owner.native(this.bar,role,this.bar.clock); }
+    flow() {
+        this.controls = new Flow(this);
+        this.cleanup.push(()=>this.controls.destroy());
+        this.controls.show(this.detail || 'main');
+    }
+    openFlow(page) { this.owner.open(this.bar,'flow',this.bar.quick,page); }
     action(name, glyph, f, end=go, parent=this.content) {
         const line = row(typeof glyph === 'string' ? icon(glyph,18) : glyph,text(name));
         if (end) line.add_child(icon(end,14));
@@ -630,11 +647,11 @@ export class Pane {
             ['System tray','view-grid-symbolic',()=>this.jump('tray')]);
         this.action('Luma settings','preferences-system-symbolic',()=>this.preferences());
         this.section('CONNECTIONS & POWER');
-        this.pair(['Wi-Fi','network-wireless-symbolic',()=>this.native()],
-            ['Bluetooth','bluetooth-active-symbolic',()=>this.native()]);
+        this.pair(['Wi-Fi','network-wireless-symbolic',()=>this.openFlow('wifi')],
+            ['Bluetooth','bluetooth-active-symbolic',()=>this.openFlow('bluetooth')]);
         this.pair(['Sound','audio-volume-high-symbolic',()=>this.jump('sound')],
             ['Microphone','audio-input-microphone-symbolic',()=>this.jump('sound')]);
-        this.action('Battery and power menu','system-shutdown-symbolic',()=>this.native());
+        this.action('Battery and power menu','system-shutdown-symbolic',()=>this.openFlow('power'));
         this.refreshReadings();
     }
 
@@ -945,7 +962,7 @@ export class Pane {
     }
 
     display() {
-        this.action('Laptop brightness','display-brightness-symbolic',()=>this.native());
+        this.action('Display brightness','display-brightness-symbolic',()=>this.openFlow('displays'));
         this.section('EXTERNAL DISPLAYS');
         const list = this.feed.get('displays');
         if (!list?.length) this.content.add_child(label(list === undefined ? 'Checking DDC/CI support…':'No supported controls available','lu-caption'));
