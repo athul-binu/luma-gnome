@@ -48,7 +48,7 @@ def reload_installed(metadata, running):
         raise RuntimeError(result['error'])
     if result['build'] != metadata['luma-build']:
         raise RuntimeError('Luma did not activate the installed build.')
-    print('Luma reloaded.' if result['changed'] else 'Luma is already up to date.')
+    return result['changed']
 
 
 def shell_info():
@@ -155,7 +155,8 @@ def main():
                 if not running and not is_enabled(shell):
                     raise SystemExit('Luma is disabled.')
                 try:
-                    reload_installed(metadata, running)
+                    changed = reload_installed(metadata, running)
+                    print('Luma reloaded.' if changed else 'Luma is already up to date.')
                 except (GLib.Error, RuntimeError) as error:
                     raise SystemExit(str(error))
                 return

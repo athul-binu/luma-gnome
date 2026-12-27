@@ -31,8 +31,9 @@ def check(group, title, state, detail, package=None):
     return dict(group=group, title=title, state=state, detail=detail, package=package)
 
 
-def dependencies():
-    supported = json.loads((ROOT/'metadata.json').read_text())['shell-version']
+def dependencies(supported=None):
+    if supported is None:
+        supported = json.loads((ROOT/'metadata.json').read_text())['shell-version']
     try:
         output = subprocess.check_output(['gnome-shell','--version'], text=True, timeout=5,
                                          stderr=subprocess.DEVNULL)

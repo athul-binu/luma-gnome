@@ -87,13 +87,31 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py --install-deps
 
 ## Updates and recovery
 
-On first install or when upgrading from v28 or earlier, sign out and back in once to start the v29 loader. For later updates, run the installer from the updated Luma directory in your unlocked session.
+### First install or upgrade from v33 and earlier
+
+Extract a trusted Luma v34 or newer ZIP and run this once from its Luma directory. It installs the updater and the extension. On first install or when upgrading from v28 or earlier, sign out and back in once to start the loader.
 
 ```sh
 env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py
 ```
 
-The installer switches the running bars, styles, settings schema and readings helper automatically. Your apps stay open. Luma closes open popovers and keeps clipboard history and its paused state in memory. Reopen the preferences window to pick up preferences changes. Editing the source alone has no effect until you run the installer.
+### Updating from v34 onwards
+
+Open **More → Luma settings → Updates**. Click **Check for updates** or **Choose ZIP…**, review the version and click **Install**. For a local update, choose the original ZIP without extracting it. Only use packages from a trusted source. They contain code that runs in your desktop session.
+
+The terminal commands work from any folder. Use `~/.local/bin/luma-desktop` if the command is outside your PATH.
+
+```sh
+luma-desktop update --check
+luma-desktop update
+luma-desktop update --file ~/Downloads/Luma-Ubuntu.zip
+```
+
+The online updater reads `athul-binu/luma-gnome` on GitHub's `main` branch. While the repository is private, use an already authorized GitHub CLI or Git credential helper. If you do not have repository access, get the ZIP from the maintainer. The ZIP option works offline without Git or a GitHub account. Luma never checks for updates in the background.
+
+The updater only installs a higher version. It checks compatibility and dependencies, stages the files, and hot-reloads the bars, styles, settings schema and readings helper when the current loader supports it. Your apps stay open. Luma closes open popovers and keeps clipboard history and its paused state in memory. Reopen the preferences window to pick up preferences changes. If Luma is inactive or the loader changed, the updater reports that a new sign-in is needed.
+
+For maintainers, increase `version` in `extension/metadata.json` for each update and publish the tested revision on `main` or distribute the ZIP built with `tools/package.py`. To load local edits at the same version, run `tools/install.py` from the source directory.
 
 Each distinct build has its own folder so GNOME can load changed imports even at the same version number. Identical installs skip the switch. If importing or starting the new code fails during a live update, the installer restores the previous release. GNOME caches imported JavaScript until sign-out. Changes to the small Shell loader itself still require a new session.
 

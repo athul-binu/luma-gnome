@@ -1,5 +1,11 @@
 # Luma verification
 
+## Version 34 built-in updater
+
+A disposable GNOME Shell 50.1 session ran the installed command from outside the source directory. A newer fixture ZIP replaced the live build without restarting Shell, preserved a custom setting and clipboard history, and restarted the correct readings helper. An activation failure restored the prior version, reinstalling the same version did nothing, and changing the loader produced a pending update.
+
+The preferences test used a temporary profile and a simulated ZIP selection. It checked the confirmation, installation and already-current states. Unit tests cover pinned downloads, dependency failures, altered archives, invalid metadata, unsafe paths, symlinks and downgrade prevention. The signed-in GitHub CLI and Git fallback both retrieved the private repository's v33 commit. The live desktop moved from v33 to v34 through the installer, then checked GitHub from outside the checkout. A future published v35 was simulated locally.
+
 ## Version 33 diagnostics
 
 The installer was tested with the system Python modules hidden. It stopped before altering an existing installation and printed package names. A simulated confirmation exercised the restricted Ubuntu package list and restart path with a mock package manager. Testing did not install or remove system packages.

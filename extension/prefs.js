@@ -92,17 +92,98 @@ function diagnosticsPage(tab, path) {
     tab.connect('map',refresh);
 }
 
+function updatesPage(tab, window, extension) {
+    const group = new Adw.PreferencesGroup({title:'Luma updates',
+        description:'Updates run on request and reload the bar without closing your apps.'});
+    tab.add(group);
+    const online = new Adw.ActionRow({title:'Check GitHub',
+        subtitle:'Uses athul-binu/luma-gnome on main. Private access requires an authorized GitHub CLI or Git sign-in.'});
+    const local = new Adw.ActionRow({title:'Update from a ZIP',
+        subtitle:'Works offline without Git. Only choose packages you trust. They run in GNOME Shell.'});
+    const status = new Adw.ActionRow({title:'Installed · v'+extension.metadata.version,
+        subtitle:'Choose a source to check for a newer version.',use_markup:false});
+    const check = new Gtk.Button({label:'Check for updates',valign:Gtk.Align.CENTER});
+    const choose = new Gtk.Button({label:'Choose ZIP…',valign:Gtk.Align.CENTER});
+    const install = new Gtk.Button({label:'Install and reload',valign:Gtk.Align.CENTER,
+        css_classes:['suggested-action'],visible:false});
+    const spinner = new Gtk.Spinner({visible:false});
+    online.add_suffix(check);
+    local.add_suffix(choose);
+    status.add_prefix(spinner);
+    status.add_suffix(install);
+    for (const row of [online,local,status]) group.add(row);
+    let candidate = null;
+    let busy = false;
+    async function run(file, revision) {
+        if (busy) return;
+        busy = true;
+        candidate = null;
+        install.visible = check.sensitive = choose.sensitive = false;
+        spinner.visible = spinner.spinning = true;
+        status.subtitle = revision ? 'Installing and reloading…' : 'Checking for updates…';
+        try {
+            const args = ['--json'];
+            if (file) args.push('--file',file);
+            if (revision) args.push('--expect',revision);
+            else args.push('--check');
+            const result = JSON.parse(await runHelper(extension.path+'/update.py',args,true));
+            if (result.state === 'available') {
+                candidate = {file,revision:result.revision};
+                install.label = 'Install v'+result.version;
+                install.visible = true;
+                status.subtitle = file ? 'From '+GLib.path_get_basename(file) : 'From GitHub · '+result.revision.slice(0,8);
+            } else {
+                status.subtitle = result.message;
+                if (result.state === 'updated') status.subtitle += ' Reopen settings for the latest controls.';
+            }
+            const version = ['updated','pending'].includes(result.state) ? result.version : result.current;
+            if (version) status.title = 'Installed · v'+version;
+        } catch {
+            status.subtitle = 'Could not run the updater. Check Diagnostics and try again.';
+        } finally {
+            spinner.spinning = spinner.visible = false;
+            check.sensitive = choose.sensitive = true;
+            busy = false;
+        }
+    }
+    check.connect('clicked',()=>run(null,null));
+    install.connect('clicked',()=>{
+        if (candidate) run(candidate.file,candidate.revision);
+    });
+    choose.connect('clicked',()=>{
+        const chooser = new Gtk.FileChooserNative({title:'Choose a trusted Luma ZIP',transient_for:window,
+            modal:true,action:Gtk.FileChooserAction.OPEN,accept_label:'Check ZIP'});
+        const filter = new Gtk.FileFilter({name:'ZIP archives'});
+        filter.add_pattern('*.zip');
+        filter.add_mime_type('application/zip');
+        chooser.add_filter(filter);
+        chooser.connect('response',(_dialog,response)=>{
+            if (response === Gtk.ResponseType.ACCEPT) {
+                const path = chooser.get_file()?.get_path();
+                if (path) run(path,null);
+                else {
+                    install.visible = false;
+                    status.subtitle = 'Save the ZIP locally before opening it.';
+                }
+            }
+            chooser.destroy();
+        });
+        chooser.show();
+    });
+}
+
 async function runHelper(path,action,allowReport=false) {
     const launcher = new Gio.SubprocessLauncher({flags:Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE});
     launcher.unsetenv('LD_LIBRARY_PATH');
-    const process = launcher.spawnv(['/usr/bin/python3','-B',path,action]);
+    const args = Array.isArray(action) ? action : [action];
+    const process = launcher.spawnv(['/usr/bin/python3','-B',path,...args]);
     const [,out,error] = await new Promise((resolve,reject)=>{
         process.communicate_utf8_async(null,null,(proc,res)=>{
             try { resolve(proc.communicate_utf8_finish(res)); }
             catch (err) { reject(err); }
         });
     });
-    // doctor exits with status 1 for missing dependencies and still returns a report.
+    // Diagnostics and updates also report actionable failures as JSON.
     if (!process.get_successful() && !(allowReport && out)) throw new Error(error.trim());
     return out;
 }
@@ -218,5 +299,6 @@ export default class LumaPreferences extends ExtensionPreferences {
         toggle(interaction,'hover-previews','Show window previews on hover');
         toggle(interaction,'focus-blur','Blur content as the center pill opens');
         diagnosticsPage(page('Diagnostics','dialog-information-symbolic'),this.path);
+        updatesPage(page('Updates','software-update-available-symbolic'),window,this);
     }
 }

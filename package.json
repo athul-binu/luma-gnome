@@ -1,1 +1,1 @@
-{"name":"luma-desktop","private":true,"type":"module","scripts":{"test":"node tests/model.mjs && /usr/bin/python3 -B tests/test_service.py"}}
+{"name":"luma-desktop","private":true,"type":"module","scripts":{"test":"node tests/model.mjs && /usr/bin/python3 -B -m unittest discover -s tests -v"}}

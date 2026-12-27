@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
+import zipfile
 
 from gi.repository import Gio, GLib
 
@@ -43,6 +44,25 @@ def edit(path, before, after):
     text = path.read_text()
     assert before in text
     path.write_text(text.replace(before, after, 1))
+
+
+def package():
+    archive = run/'Luma test.zip'
+    with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as bundle:
+        for path in [*source.rglob('*'),project/'tools/loader.js']:
+            if path.is_file() and path.suffix not in ('.compiled','.pyc'):
+                bundle.write(path,Path('Luma')/path.relative_to(project))
+        bundle.writestr('Luma/tools/install.py','raise SystemExit("Never run the ZIP installer")')
+    return archive
+
+
+def update(*args, state):
+    outcome = subprocess.run([control,'update','--json','--file',package(),*args],
+                             capture_output=True,text=True,cwd=run,timeout=25)
+    report = json.loads(outcome.stdout)
+    assert report['state']==state and outcome.returncode==int(state=='error'), (outcome,report)
+    print(report['message'],flush=True)
+    return report
 
 
 wait_for(lambda: status()['hot_reload'] and status()['handover'])
@@ -126,18 +146,28 @@ good = entry.read_text()
 edit(entry, 'this.hidePanel();', "this.hidePanel(); throw new Error('fixture activation failure');")
 assert install('fixture activation failure') == third
 verify(2, 21)
-entry.write_text(good)
 meta = source/'metadata.json'
 data = json.loads(meta.read_text())
 data['version'] += 1
 meta.write_text(json.dumps(data))
-last = install()
+assert 'rolled back' in update(state='error')['message']
+assert status() == third
+entry.write_text(good)
+archive = package()
+check = json.loads(subprocess.check_output([control,'update','--check','--json','--file',archive]))
+assert check['state']=='available' and status()==third
+subprocess.run([control,'update','--file',archive,'--expect',check['revision']],check=True,cwd=run)
+last = status()
 verify(3, 21)
 verify_doctor()
 assert last['running_version'] == last['installed_version'] == data['version'] and not last['pending']
+assert update(state='current')['current'] == data['version']
 loader = project/'tools/loader.js'
 loader.write_text(loader.read_text() + '\n// Simulate a loader update.\n')
-pending = install()
+data['version'] += 1
+meta.write_text(json.dumps(data))
+update(state='pending')
+pending = status()
 assert pending['pending'] and pending['build'] == last['build']
 subprocess.run([control, 'restore'], check=True)
 wait_for(lambda: not status()['active'] and not status()['hot_reload'])
