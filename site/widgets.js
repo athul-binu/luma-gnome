@@ -53,43 +53,50 @@ function pillImage(key) {
 // Cache the compressed bytes, but give each play its own temporary URL.
 const clips = new Map();
 let localPlay = 0;
-function playPanel(host, key, animate) {
+function fetchClip(key) {
+  if (!clips.has(key)) {
+    const request = fetch('assets/gnome/'+key+'-open.webp').then(response => {
+      if (!response.ok) throw Error('Missing capture');
+      return response.blob();
+    }).catch(()=>{
+      clips.delete(key);
+      return null;
+    });
+    clips.set(key,request);
+  }
+  return clips.get(key);
+}
+
+// Decode offscreen. The current pill stays visible until its replacement is ready.
+async function loadPanel(key, animate) {
   const [width,height] = panelSizes[key];
   const image = new Image(width,height);
   image.className = 'native-panel';
   image.alt = previews[key][0]+' in Luma on GNOME';
-  const still = 'assets/gnome/'+key+'.webp';
-  const clip = 'assets/gnome/'+key+'-open.webp';
-  host.replaceChildren(image);
-  if (!animate) {
-    image.src = still;
-    return;
+  if (animate) {
+    const local = location.protocol === 'file:';
+    const bytes = local ? null : await fetchClip(key);
+    if (local || bytes) {
+      const url = local ? 'assets/gnome/'+key+'-open.webp?play='+(++localPlay)
+        : URL.createObjectURL(bytes);
+      try {
+        image.src = url;
+        await image.decode();
+        return image;
+      } catch {
+        clips.delete(key);
+      } finally {
+        if (bytes) URL.revokeObjectURL(url);
+      }
+    }
   }
-  image.onerror = () => {
-    image.onerror = null;
-    image.src = still;
-  };
-  if (location.protocol === 'file:') {
-    image.src = clip+'?play='+(++localPlay);
-    return;
+  image.src = 'assets/gnome/'+key+'.webp';
+  try {
+    await image.decode();
+    return image;
+  } catch {
+    return null;
   }
-  if (!clips.has(clip)) {
-    clips.set(clip, fetch(clip).then(response => {
-      if (!response.ok) throw Error('Missing capture');
-      return response.blob();
-    }));
-  }
-  clips.get(clip).then(bytes => {
-    if (!image.isConnected) return;
-    const url = URL.createObjectURL(bytes);
-    const release = () => URL.revokeObjectURL(url);
-    image.addEventListener('load',release,{once:true});
-    image.addEventListener('error',release,{once:true});
-    image.src = url;
-  }).catch(()=>{
-    clips.delete(clip);
-    if (image.isConnected) image.src = still;
-  });
 }
 
 const panelSizes = {

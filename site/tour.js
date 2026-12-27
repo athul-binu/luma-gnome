@@ -100,7 +100,7 @@ const deckPlay = $('#deck-play');
 function placeCapture() {
   const key=tour.scene;
   for(const btn of barControls)btn.classList.remove('covered');
-  if (key==='overview') return;
+  if (expanded.hidden || key==='overview') return;
   const [width,height]=panelSizes[key];
   const bounds=desktop.getBoundingClientRect();
   const top=$('.bar').getBoundingClientRect().top-bounds.top;
@@ -148,9 +148,16 @@ deckPlay.onclick = ()=>{
   else setPlay(!tour.playing);
 };
 
-function showCapture(host,key) {
-  playPanel(host,key,!reduced.matches);
+function warmClip(key) {
+  if (!previews[key] || reduced.matches || navigator.connection?.saveData || location.protocol==='file:') return;
+  fetchClip(key);
 }
+for (const button of [...barControls,...chapters,$('#play'),deckPlay]) {
+  const warm = ()=>warmClip(button.dataset.open || button.dataset.chapter || 'today');
+  button.addEventListener('pointerenter',warm);
+  button.addEventListener('focus',warm);
+}
+
 function foldCard(){
   expanded.replaceChildren();
   expanded.hidden=true;
@@ -171,6 +178,7 @@ function setPlay(playing) {
   $('#pause').innerHTML = icon(playing?'pause':'play');
   $('#pause').setAttribute('aria-label', playing?'Pause tour':'Continue tour');
   if(!playing){ tour.progress?.pause(); return; }
+  if(expanded.hidden) return; // Start the scene timer when its panel is visible.
   if(tour.progress){ tour.progress.play(); return; }
   const i=sequence.indexOf(tour.scene);
   progress.hidden=false;
@@ -195,27 +203,36 @@ function revealDesktop() {
     desktop.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
   }
 }
-function showScene(key, playing = false) {
+let sceneRequest = 0;
+async function showScene(key, playing = false) {
+  const request = ++sceneRequest;
   const home = key==='overview';
   clearProgress();
   tour.scene = key;
+  foldCard();
   setPlay(playing && !home);
   desktop.classList.toggle('presenting',!home);
   $('.tour-caption').hidden = home;
   $('.opening').inert = !home;
   for (const btn of chapters) pressed(btn,btn.dataset.chapter===({wired:'headphones',drop:'stash'}[key]??key));
-  for (const btn of all('[data-open]')) btn.setAttribute('aria-expanded',String(btn.dataset.open===key));
-  if (home) {
-    foldCard();
-    return;
-  }
+  for (const btn of barControls) btn.setAttribute('aria-expanded','false');
+  if (home) return;
 
-  expanded.hidden=false;
   const [name,,,,description] = previews[key];
   $('#scene-name').textContent = name;
   $('#scene-description').textContent = description;
+  const image = await loadPanel(key,!reduced.matches);
+  if (request !== sceneRequest) return;
+  if (!image) {
+    endTour();
+    announce(name+' preview unavailable. Please try again.');
+    return;
+  }
+  expanded.replaceChildren(image);
+  expanded.hidden=false;
+  for (const btn of barControls) btn.setAttribute('aria-expanded',String(btn.dataset.open===key));
   placeCapture();
-  showCapture(expanded,key);
+  if (tour.playing) setPlay(true);
   if (!playing || key === sequence[0]) revealDesktop();
   expanded.setAttribute('aria-label','Enlarge '+name+' preview');
   if(document.activeElement.closest('.bar') && (!document.activeElement.offsetWidth ||
@@ -399,7 +416,7 @@ reduced.addEventListener('change',()=>{
   wall.classList.remove('user-started');
   syncMotion();
   if(reduced.matches) {
-    if(tour.scene!=='overview')showCapture(expanded,tour.scene);
+    if(tour.scene!=='overview')showScene(tour.scene,tour.playing);
     if(viewer.open)replay(currentWidget);
   }
 });
@@ -432,14 +449,24 @@ function replay(key) {
   $('.viewer-meta p').textContent=text;
   $('#previous').disabled=$('#next').disabled=playlist.length<2;
   stage.innerHTML='<div class="sample-pill">'+pillImage(pill)+'</div><div class="full-widget" hidden></div>';
-  const show = ()=>{
+  const panel=$('.full-widget',stage);
+  const show = async ()=>{
+    const image = await loadPanel(key,!reduced.matches);
+    if (!viewer.open || !panel.isConnected) return;
+    if (!image) {
+      $('.viewer-meta p').textContent='Preview unavailable. Select Replay to try again.';
+      announce(name+' preview unavailable.');
+      return;
+    }
+    panel.replaceChildren(image);
     $('.sample-pill',stage).hidden=true;
-    const panel=$('.full-widget',stage);
     panel.hidden=false;
-    showCapture(panel,key);
   };
   if(reduced.matches) show();
-  else replayTimer=setTimeout(show,580);
+  else {
+    warmClip(key);
+    replayTimer=setTimeout(show,580);
+  }
   announce('Previewing '+name);
 }
 expanded.onclick=()=>{
@@ -462,6 +489,7 @@ $('#widgets').addEventListener('click', e=>{
   replay(btn.dataset.preview);
 });
 viewer.addEventListener('close',()=>{
+  if (viewer.open) return; // A new replay can start before the queued close event.
   clearTimeout(replayTimer);
   stage.replaceChildren();
   syncMotion();
