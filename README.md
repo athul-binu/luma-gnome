@@ -117,3 +117,9 @@ Captured from a private GNOME session with temporary favorites, sample Codex and
 The Codex usage widget uses an unchanged copy of the [original Codex app icon](https://github.com/backnotprop/orchestrator/blob/main/assets/providers/codex-icon-light.png) to identify the service.
 
 The WhatsApp shortcuts and alert pill use the [WhatsApp Web favicon](https://web.whatsapp.com/favicon.ico) to identify the service.
+
+## Inspiration
+
+Luma draws inspiration from [Oriel](https://tryoriel.app/) and the dynamic desktop experiences it brings to Windows. Luma is an independently developed GNOME Shell extension for Linux, with its own implementation and design direction.
+
+Luma is not affiliated with or endorsed by Oriel.

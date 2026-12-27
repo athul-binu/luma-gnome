@@ -27,12 +27,12 @@ Full review of the Luma-owned bars, panels and media path on GNOME Shell 46. The
 
 | Location | Candidate | Rejected because |
 | --- | --- | --- |
-| All capsules | Continuously blur the live desktop | Oriel documents wallpaper color matching. Continuous window blur would add compositor work to each active display. |
+| All capsules | Continuously blur the live desktop | Continuous window blur would add compositor work to each active display. |
 | Center capsule | Audio-driven waveform | The small bars indicate playback state using native transforms. They require no audio capture or extra media requests. |
-| Meter buttons | Permanent edge strokes | The reference graphics separate the capsules with tone and spacing. The user prefers the clean edge. |
+| Meter buttons | Permanent edge strokes | Tone and spacing already distinguish the capsules. The user prefers the clean edge. |
 
 ## Verification
 
-The gallery references are [processor](https://tryoriel.app/media/w/cpu.jpg), [graphics](https://tryoriel.app/media/w/gpu.jpg), [memory](https://tryoriel.app/media/w/memory.jpg) and [playback](https://tryoriel.app/#meet). GNOME tests use a private compositor. Run `npm test`, `bash tests/isolated.sh` or `LUMA_STRESS=1 bash tests/isolated.sh`. The [verification log](VERIFICATION.md) records the measurements and limits.
+GNOME tests use a private compositor. Run `npm test`, `bash tests/isolated.sh` or `LUMA_STRESS=1 bash tests/isolated.sh`. The [verification log](VERIFICATION.md) records the measurements and limits.
 
 **Verdict — Approve for the tested virtual layouts.** Physical frame pacing, live Spotify retrieval and a 10% speed motion inspection are unverified. The test exercises real transition callbacks, including intermediate close frames. Native menus retain their system theme.

@@ -102,7 +102,7 @@ The installed source passed 90 panel cycles. A three-second synthetic Codex resp
 | 2 | 1920 × 1080 at 144 Hz | 30 | 9.0 ms | 261.0 ms |
 | 3 | 1366 × 768 at 60 Hz | 30 | 14.6 ms | 263.8 ms |
 
-All three P95 first-callback times were within two nominal refresh intervals in this run. No assertion failed. Physical input-to-display latency, missed frames, and parity with Oriel remain unverified.
+All three P95 first-callback times were within two nominal refresh intervals in this run. No assertion failed. Physical input-to-display latency and missed frames remain unverified.
 
 ### Visual and player tests
 
