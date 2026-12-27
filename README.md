@@ -1,6 +1,20 @@
-# Luma for Ubuntu
+![Luma — A dynamic desktop bar for GNOME](previews/luma-banner.png)
 
-Luma replaces the panel and Ubuntu Dock with a floating bar on each display. It supports Ubuntu 26.04 with GNOME Shell 50 and Ubuntu 24.04 with GNOME Shell 46. Both targets use Wayland. The bars share favorites, the clipboard and one set of live readings. Window indicators and auto-hide decisions belong to each display.
+<p align="center"><strong>GNOME Shell 46 &amp; 50</strong> &nbsp;·&nbsp; Ubuntu 24.04 &amp; 26.04 &nbsp;·&nbsp; Wayland</p>
+
+<p align="center"><a href="#build-and-tests">Install</a> &nbsp;·&nbsp; <a href="#everyday-controls">Shortcuts</a> &nbsp;·&nbsp; <a href="#appearance-and-motion">Customize</a> &nbsp;·&nbsp; <a href="#screenshots">Gallery</a> &nbsp;·&nbsp; <a href="#sign-in-and-recovery">Restore</a></p>
+
+Luma replaces the GNOME panel and Ubuntu Dock with a floating bar on each display. Pin an app once and launch it from any screen. Each bar shows the windows on its own monitor and hides independently.
+
+## Inside the clock
+
+Hover to check your next meeting, browse the forecast or control your music. Click to keep the panel open.
+
+![Luma's Today, Calendar and Weather panels expanding from the clock](previews/widgets.gif)
+
+<p align="center"><a href="previews/home-demo.png">Today</a> &nbsp;·&nbsp; <a href="previews/calendar-demo.png">Calendar</a> &nbsp;·&nbsp; <a href="previews/weather-demo.png">Weather</a></p>
+
+*Recorded in a GNOME test session with sample events, messages and weather.*
 
 ## Appearance and motion
 
