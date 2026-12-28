@@ -27,11 +27,12 @@ if args.release:
     files.append('previews/luma-graphite.png')
 else:
     sections = ('extension','tests','tools','previews')
-    files += ['README.md','VERIFICATION.md','VISUAL-REVIEW.md','CHANGELOG.md',
+    files += ['README.md','VISUAL-REVIEW.md','CHANGELOG.md',
               'CONTRIBUTING.md','SECURITY.md','package.json']
     files += [str(path.relative_to(root)) for path in (root/'.github').rglob('*.yml')]
     files += [str(path.relative_to(root)) for path in (root/'packaging').iterdir() if path.is_file()]
-files += [name for name in ('LICENSE','NOTICE','THIRD_PARTY.md','docs/asset-audit.sha256') if (root/name).is_file()]
+files += [name for name in ('LICENSE','NOTICE','THIRD_PARTY.md','VERIFICATION.md',
+                           'docs/asset-audit.sha256','docs/release-v0.46.0-smoke.md') if (root/name).is_file()]
 files.extend(['extension/assets/fonts/AlbertSans.ttf', 'extension/assets/fonts/OFL.txt'])
 for section in sections:
     for source in (root/section).rglob('*'):

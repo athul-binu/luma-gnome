@@ -123,7 +123,7 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py --install-deps
 
 Download one installer from [GitHub Releases](https://github.com/athul-binu/luma-gnome/releases/latest).
 
-- **Ubuntu package (.deb)** — Install the package, then open **Luma Setup** from Applications. APT handles dependencies. For example, run `sudo apt install ./Luma-Ubuntu-v42.deb` from the download folder, substituting the filename you downloaded.
+- **Ubuntu package (.deb)** — Install the package, then open **Luma Setup** from Applications. APT handles dependencies. For example, run `sudo apt install ./Luma-Ubuntu-v46.deb` from the download folder, substituting the filename you downloaded.
 - **ZIP** — Extract the archive and run **Luma Setup.sh** from the extracted folder.
 
 Both use the same per-user installer. Choose a position, widgets and privacy preferences before installing. The Ubuntu package owns only the setup application and its bundled files. Luma keeps its live extension and updater in your account. Use **Remove Luma** in setup before removing the `luma-setup` package. [Setup and removal guide](SETUP.md)

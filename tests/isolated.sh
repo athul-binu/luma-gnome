@@ -21,6 +21,25 @@ if [[ "$HOME" == /tmp/luma-session.*/home && "$HOME" = "$RUN/home" && -n "$DBUS_
     if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
         choices=$(/usr/bin/python3 -B -c 'import json,sys;sys.path.insert(0,sys.argv[1]);from onboarding import DEFAULTS;print(json.dumps(DEFAULTS))' "$ROOT/tools")
         /usr/bin/python3 -B "$ROOT/tools/install.py" --first-run <<< "$choices"
+    elif [[ -n "${LUMA_RELEASE_SMOKE:-}" ]]; then
+        # Record the disposable desktop before installing the exact candidate
+        # or an unpacked, checksum-verified previous release.
+        observer="$XDG_DATA_HOME/gnome-shell/extensions/luma-smoke-observer@luma.test"
+        mkdir -p "$observer"
+        cp "$ROOT/tests/release_observer.js" "$observer/extension.js"
+        cat > "$observer/metadata.json" <<'JSON'
+{"uuid":"luma-smoke-observer@luma.test","name":"Luma release test observer","description":"Disposable release-test observer","shell-version":["46","50"],"version":1}
+JSON
+        gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com','luma-smoke-observer@luma.test']"
+        /usr/bin/python3 -B - "$RUN/desktop-before.json" <<'PY'
+import json, sys
+from pathlib import Path
+from gi.repository import Gio
+shell = Gio.Settings.new('org.gnome.shell')
+Path(sys.argv[1]).write_text(json.dumps({key: shell.get_strv(key)
+    for key in ('enabled-extensions', 'disabled-extensions')}))
+PY
+        /usr/bin/python3 -B "${LUMA_SMOKE_BASELINE:-$ROOT}/tools/install.py"
     elif [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
         mkdir "$RUN/project"
         cp -r "$ROOT/tools" "$ROOT/extension" "$RUN/project/"
@@ -66,7 +85,7 @@ PY
     export WAYLAND_DISPLAY=luma-test GDK_BACKEND=wayland
     DEST="$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
     DEST="$DEST/releases/$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["luma-build"])' "$DEST/metadata.json")"
-    if [[ -z "${LUMA_SETUP_TEST:-}" ]]; then
+    if [[ -z "${LUMA_SETUP_TEST:-}" && -z "${LUMA_RELEASE_SMOKE:-}" ]]; then
         schema=org.gnome.shell.extensions.luma
         if [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
             for key in clipboard-enabled notification-previews show-codex show-claude show-weather; do
@@ -87,7 +106,7 @@ PY
         cp "$ROOT/tests/widgets.js" "$DEST/probe.js"
         sed -i '1i import {probe} from "./probe.js";' "$DEST/extension.js"
         sed -i '/this.hidePanel();/a\            probe(this);' "$DEST/extension.js"
-    elif [[ -z "${LUMA_SETUP_TEST:-}" && -z "${LUMA_RELOAD_TEST:-}" && -e "$ROOT/tests/probe.js" ]]; then
+    elif [[ -z "${LUMA_SETUP_TEST:-}" && -z "${LUMA_RELOAD_TEST:-}" && -z "${LUMA_RELEASE_SMOKE:-}" && -e "$ROOT/tests/probe.js" ]]; then
         # Feed the same status-line protocol Claude Code supplies, using only fixture data.
         /usr/bin/python3 -B "$DEST/claude_connect.py" connect
         now=$(date +%s)
@@ -121,6 +140,10 @@ gnome-shell --headless --wayland --no-x11 "${session_args[@]}" --force-animation
    --virtual-monitor 1920x1080@144 --virtual-monitor 1920x1080@144 --virtual-monitor 1366x768@60 >"$RUN/shell.log" 2>&1 &
 shell=$!
 trap 'kill "$shell" 2>/dev/null || true' EXIT
+if [[ -n "${LUMA_RELEASE_SMOKE:-}" ]]; then
+    /usr/bin/python3 -B "$ROOT/tests/release_smoke.py" 2>&1
+    exit
+fi
 if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
     for n in $(seq 1 60); do
         sleep .5

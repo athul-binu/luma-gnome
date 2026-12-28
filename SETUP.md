@@ -2,9 +2,27 @@
 
 Choose one installer for Ubuntu 24.04 or 26.04 with GNOME Shell 46 or 50. Both use the same setup window and install Luma for your account.
 
+## Install v0.46.0
+
+[Download the installer and matching checksum](https://github.com/athul-binu/luma-gnome/releases/tag/v0.46.0). Choose either the Debian package (46-1) or ZIP (extension version 46). Keep the matching `.sha256` file beside your installer.
+
+For the Debian package, verify the download with
+
+```sh
+sha256sum --check Luma-Ubuntu-v46.deb.sha256
+```
+
+For the ZIP, use
+
+```sh
+sha256sum --check Luma-Ubuntu-v46.zip.sha256
+```
+
+Check that the result says `OK` before proceeding. See [verification notes](VERIFICATION.md) and [asset terms](THIRD_PARTY.md).
+
 ### Ubuntu package (.deb)
 
-1. Open the downloaded `.deb` in Ubuntu's package installer and approve installation. You can also run `sudo apt install ./Luma-Ubuntu-v42.deb` in the download folder, using the actual filename.
+1. Open the downloaded `.deb` in Ubuntu's package installer and approve installation. You can also run `sudo apt install ./Luma-Ubuntu-v46.deb` in the download folder.
 2. Open **Luma Setup** from the applications menu or run `luma-setup` as your regular desktop user. Installing the package adds the setup application and its dependencies. Each user chooses whether to enable Luma.
 
 ### ZIP
@@ -27,6 +45,20 @@ Open **More → Luma settings → Updates**. Choose **Stable** for published rel
 Private updates need a signed-in GitHub CLI with repository access. You can also use **Choose ZIP…** with a trusted ZIP, including when upgrading from an older version without the channel picker. Leave the ZIP intact for the built-in updater.
 
 The built-in updater hot-reloads compatible updates for your account. Installing a newer `.deb` refreshes the setup application. Reopen **Luma Setup** and choose **Update Luma** to apply its bundled version. **Choose ZIP…** accepts ZIP files only.
+
+### Upgrade from v0.45.0
+
+Choose **Stable** and **Check for updates** to get v46, or use **Choose ZIP…** with the verified, unextracted v46 ZIP. The v45 updater skips font files. To get Albert Sans immediately, run the new ZIP’s **Luma Setup.sh** or install the new Debian package and open **Luma Setup**. Select **Update Luma**. Existing settings and pins are preserved.
+
+If prompted, sign out and back in. Check the version in Settings or run
+
+```sh
+~/.local/bin/luma-desktop status
+```
+
+Both `running_version` and `installed_version` should be `46` once active.
+
+### Restore the desktop and uninstall
 
 For full removal, first reopen **Luma Setup** or run **Luma Setup.sh** and choose **Remove Luma** to restore desktop integrations and remove Luma. The optional erase switch also removes your settings and pinned clipboard items. Leave it off to keep them.
 

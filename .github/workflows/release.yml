@@ -63,6 +63,21 @@ jobs:
           bash tests/setup.sh /usr/share/luma-setup
           sudo apt-get remove -y luma-setup
           test ! -e /usr/bin/luma-setup
+      - name: Smoke-test fresh installation and desktop restoration
+        run: LUMA_RELEASE_SMOKE=1 bash tests/isolated.sh
+      - name: Smoke-test upgrade from the released v0.45.0 ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          baseline="$RUNNER_TEMP/luma-v045"
+          mkdir -p "$baseline"
+          gh release download v0.45.0 --repo "$GITHUB_REPOSITORY" --dir "$baseline" \
+            --pattern Luma-Ubuntu-v45.zip --pattern Luma-Ubuntu-v45.zip.sha256
+          (cd "$baseline" && sha256sum --check Luma-Ubuntu-v45.zip.sha256)
+          unzip -q "$baseline/Luma-Ubuntu-v45.zip" -d "$baseline"
+          version=$(/usr/bin/python3 -c 'import json; print(json.load(open("extension/metadata.json"))["version"])')
+          LUMA_RELEASE_SMOKE=1 LUMA_SMOKE_BASELINE="$baseline/Luma" \
+            LUMA_SMOKE_UPGRADE_ZIP="$PWD/dist/ubuntu/Luma-Ubuntu-v$version.zip" bash tests/isolated.sh
       - name: Verify adaptive widgets and cold opening on three monitors
         run: LUMA_WIDGET_TEST=1 bash tests/isolated.sh
       - name: Save the tested Debian package, ZIP and checksums

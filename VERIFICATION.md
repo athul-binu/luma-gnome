@@ -1,5 +1,36 @@
 # Luma verification
 
+## v0.46.0
+
+The v46 checks cover extension version 46 and Debian package 46-1.
+The v0.45.0 release downloads were retrieved for the upgrade baseline and verified against their
+SHA-256 files and GitHub asset digests. The v45 ZIP digest is
+`30c99f5a75d388b7bdaab65641b5486a0316236dca6ff7155c7e8c9f52224001`;
+the Debian package digest is
+`3cfdccac625775ef9e0cab0aa97d4473f09bec70755525da6a5ea054d149c0d0`.
+
+The release workflow now checks fresh installation and restoration using
+`LUMA_RELEASE_SMOKE=1 bash tests/isolated.sh`. It also downloads the real v45 ZIP
+and uses `LUMA_SMOKE_BASELINE=/path/to/v45/Luma` and
+`LUMA_SMOKE_UPGRADE_ZIP=/path/to/Luma-Ubuntu-v46.zip` with that command to test
+the previous updater against the candidate. Each test runs in a disposable
+home/dconf/session bus with a headless Wayland compositor. It checks active and
+installed versions, saved settings and pins, removal of managed launchers,
+restoration of the original extension settings, actual Ubuntu Dock activation,
+the native panel's visibility and removal of all Luma bar actors after
+uninstall. A separate disposable observer extension reads the visual state;
+the shipped Luma payload is not modified for the observation.
+The package suite separately drives graphical setup and tests
+reproducible ZIP/Debian payloads and rollback behavior.
+
+In disposable Ubuntu 26.04 GNOME Shell 50 sessions, fresh v46 setup and both
+upgrade paths from the published v45 packages passed. The v45 updater applied
+the new ZIP, and the new Debian setup installer updated the v45 Debian
+installation. Each test verified version 46 was running, retained a test pin
+and preferences, then removed Luma and verified the panel and Dock returned.
+
+See [GitHub Actions](https://github.com/athul-binu/luma-gnome/actions/workflows/release.yml) for per-build results. These checks use headless Wayland and scripted GTK tests. The [installation checklist](docs/release-v0.46.0-smoke.md) lists the remaining clean Ubuntu 24.04 desktop checks, including GDM sign-in, physical displays, suspend and resume.
+
 ## Version 42 Ubuntu and ZIP installers
 
 On Ubuntu 26.04, both packages reproduced byte-for-byte with the same source timestamp. The ZIP-only build produced the same ZIP. The release test compared the extension, loader, setup tools and icon across both formats and verified their SHA-256 checksums.
