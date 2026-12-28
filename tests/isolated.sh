@@ -67,6 +67,20 @@ PY
     export WAYLAND_DISPLAY=luma-test GDK_BACKEND=wayland
     DEST="$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
     DEST="$DEST/releases/$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["luma-build"])' "$DEST/metadata.json")"
+    if [[ -z "${LUMA_SETUP_TEST:-}" ]]; then
+        schema=org.gnome.shell.extensions.luma
+        if [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
+            for key in clipboard-enabled notification-previews show-codex show-claude show-weather; do
+                test "$(gsettings --schemadir "$DEST/schemas" get "$schema" "$key")" = false
+            done
+        fi
+        # Integration probes exercise optional features with fixture data.
+        for key in clipboard-enabled notification-previews show-codex show-claude show-weather show-gpu; do
+            gsettings --schemadir "$DEST/schemas" set "$schema" "$key" true
+        done
+        gsettings --schemadir "$DEST/schemas" set "$schema" weather-city Thiruvananthapuram
+        gsettings --schemadir "$DEST/schemas" set "$schema" cities "['Asia/Kolkata','Europe/London','America/New_York','Asia/Tokyo']"
+    fi
     if [[ -n "${LUMA_WIDGET_TEST:-}" ]]; then
         if [[ -n "${LUMA_SCALE_TEST:-}" ]]; then
             gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
@@ -128,7 +142,7 @@ if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
     exit 0
 fi
 if [[ -n "${LUMA_RELOAD_TEST:-}" ]]; then
-    /usr/bin/python3 -B "$ROOT/tests/reload.py"
+    /usr/bin/python3 -B "$ROOT/tests/reload.py" 2>&1
     exit
 fi
 if [[ -n "${LUMA_WIDGET_TEST:-}" ]]; then

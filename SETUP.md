@@ -18,7 +18,7 @@ Extract the ZIP into a new folder. In Files, right-click **Luma Setup.sh** and c
 3. Review privacy choices. Clipboard history, message previews and AI usage start off in graphical setup. Pinned items are stored unencrypted on your computer. Codex may contact your account service. Claude Code needs a separate connection.
 4. Select **Install Luma**. Sign out and back in if prompted. Luma manages conflicting panels and the Ubuntu Dock while active. If clipboard history is enabled, it can also pause existing clipboard managers.
 
-The command-line installer in tools/install.py skips these pages and uses the existing schema defaults. For a first install with privacy choices, use the setup window.
+On a fresh command-line install, weather, clipboard history, notification previews, and AI usage start off. Existing saved settings are preserved. Use graphical setup to choose these options before activation.
 
 ## Update or remove
 

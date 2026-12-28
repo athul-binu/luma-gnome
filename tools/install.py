@@ -65,6 +65,7 @@ guard = Path(GLib.get_user_config_dir())/'autostart/luma-session-check.desktop'
 for file in [control, guard]:
     if file.is_symlink() or (file.exists() and '# Luma managed file' not in file.read_text()):
         sys.exit('Existing unrelated file: ' + str(file))
+fresh_install = not target.exists() and not target.is_symlink()
 choices = {}
 if args.first_run:
     if target.exists():
@@ -74,6 +75,9 @@ if args.first_run:
         choices = validate(json.load(sys.stdin))
     except ValueError as error:
         sys.exit(str(error))
+elif fresh_install:
+    from onboarding import DEFAULTS, validate
+    choices = validate(DEFAULTS)
 try:
     result = deploy.deploy(SOURCE, LOADER, metadata)
 except (OSError, RuntimeError, subprocess.CalledProcessError, GLib.Error) as error:
@@ -85,6 +89,8 @@ else:
 schemas = Gio.SettingsSchemaSource.new_from_directory(str(target/'schemas'),Gio.SettingsSchemaSource.get_default(),False)
 settings = Gio.Settings.new_full(schemas.lookup('org.gnome.shell.extensions.luma',False),None,None)
 for key, value in choices.items():
+    if not args.first_run and settings.get_user_value(key) is not None:
+        continue
     if not settings.set_value(key, value):
         sys.exit('Could not save ' + key + '. Luma was not enabled.')
 if settings.get_user_value('manage-session') is None:

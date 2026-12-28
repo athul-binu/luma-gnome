@@ -274,3 +274,7 @@ The WhatsApp shortcuts and alert pill use the [WhatsApp Web favicon](https://web
 Luma draws inspiration from [Oriel](https://tryoriel.app/) and the dynamic desktop experiences it brings to Windows. Luma is an independently developed GNOME Shell extension for Linux, with its own implementation and design direction.
 
 Luma is not affiliated with or endorsed by Oriel.
+
+## License
+
+Luma’s original source code is licensed under [GPL-3.0-or-later](LICENSE). See [NOTICE](NOTICE) for scope and [THIRD_PARTY.md](THIRD_PARTY.md) for third-party asset information.

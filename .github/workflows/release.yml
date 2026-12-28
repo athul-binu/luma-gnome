@@ -47,6 +47,8 @@ jobs:
           glib-compile-schemas --strict --dry-run extension/schemas
       - name: Test model, services and update policy
         run: npm test
+      - name: Test the website waitlist API
+        run: node --test website/worker.test.mjs
       - name: Test the GNOME update channel selector
         run: bash tests/updates.sh
       - name: Build and verify both packages, desktop handover, ZIP updates and hot reload

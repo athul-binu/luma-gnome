@@ -7,11 +7,11 @@ import worker from './worker.js';
 const origin = 'https://luma.athulbinu.dev';
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 
-function submit(env, email, headers = {}) {
+function submit(env, email, headers = {}, requestOrigin = origin) {
   const body = JSON.stringify({email});
-  return worker.fetch(new Request(origin + '/api/early-access', {
+  return worker.fetch(new Request(requestOrigin + '/api/early-access', {
     method:'POST', body,
-    headers:{ Origin:origin, 'Content-Type':'application/json',
+    headers:{ Origin:requestOrigin, 'Content-Type':'application/json',
       'Content-Length':String(Buffer.byteLength(body)), ...headers }
   }), env);
 }
@@ -43,6 +43,23 @@ test('rejects invalid, oversized and cross-origin writes before using the databa
   assert.equal((await submit({},'x'.repeat(1025))).status,413);
   assert.equal((await submit({},'a@example.org',{Origin:'https://other.example.org'})).status,403);
   assert.equal((await submit({},'a@example.org',{'Content-Type':'text/plain'})).status,415);
+});
+
+test('preview signups require the explicit preview flag and same origin', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec(schema);
+  const env = {
+    WAITLIST: {prepare: sql => ({bind: value => ({run: () => db.prepare(sql).run(value)})})},
+    SIGNUP_LIMIT: {limit: async () => ({success:true})}
+  };
+  const previewOrigin = 'https://pr-1-luma-gnome.example.workers.dev';
+  assert.equal((await submit(env,'preview@example.org',{},previewOrigin)).status,403);
+  env.PREVIEW = 'true';
+  assert.equal((await submit(env,'preview@example.org',{Origin:origin},previewOrigin)).status,403);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM signups').get().count,0);
+  assert.equal((await submit(env,'preview@example.org',{},previewOrigin)).status,200);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM signups').get().count,1);
 });
 
 test('no public reads, no false success on rate limits or outages', async () => {
