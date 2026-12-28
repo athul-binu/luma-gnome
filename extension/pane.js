@@ -165,7 +165,7 @@ export class Pane {
         p.add_child(body);
         // Map the completed tree once, avoiding repeated style and
         // allocation work as the individual tiles are appended.
-        this.buildHidden = this.sidePill || ['countdown','focus','stash','drop'].includes(this.kind);
+        this.buildHidden = this.fromClock || this.sidePill || ['countdown','focus','stash','drop'].includes(this.kind);
         if (this.buildHidden) p.hide();
         Main.layoutManager.addTopChrome(p, {affectsStruts:false});
         if (this.fromClock || this.sidePill) this.motion = new ClockMotion(this);
@@ -219,12 +219,12 @@ export class Pane {
     }
 
     // Let the capsule move before mapping a cold panel's expensive rows.
-    // Share the existing timeline and finish before the content fades in.
+    // The opening clip keeps controls below the moving edge out of view.
     revealRows(progress) {
         if (!this.staged) return;
-        const {rows,total} = this.staged;
-        const pending = Math.max(0,Math.floor(total*(1-progress/.30)));
-        if (rows.length<=pending) return;
+        const {rows} = this.staged;
+        // Allow the first controls to paint before adding more expensive rows.
+        const pending = progress < .32 ? rows.length - 1 : 0;
         // Live weather or Flow updates can replace rows during the morph.
         const children = this.content.get_children();
         while (rows.length>pending) {
@@ -236,8 +236,8 @@ export class Pane {
 
     show(start) {
         const p = this.actor;
-        const stageRows = !this.built && this.sidePill && !start &&
-            ['flow','stats','weather','usage'].includes(this.kind) && St.Settings.get().enable_animations;
+        const stageRows = !this.built && (this.fromClock || this.sidePill) &&
+            !start && St.Settings.get().enable_animations;
         this.slot = this.anchor===this.bar.clock ? 1 : this.bar.left.contains(this.anchor) ? 0 : 2;
         this.dead=false;
         if (!this.built) {
@@ -247,7 +247,7 @@ export class Pane {
                 this.layoutTimer = cancel(this.layoutTimer);
                 const rows = this.pendingRows;
                 if (rows.length && !start && St.Settings.get().enable_animations)
-                    this.staged = {rows,total:rows.length};
+                    this.staged = {rows};
                 else for (const row of rows) row.show();
                 this.pendingRows = null;
                 p.remove_clip();
@@ -280,7 +280,7 @@ export class Pane {
         if (stageRows) {
             const rows = this.content.get_children().filter(child=>child.visible);
             if (rows.length) {
-                this.staged = {rows,total:rows.length};
+                this.staged = {rows};
                 for (const row of rows) row.hide();
             }
         }

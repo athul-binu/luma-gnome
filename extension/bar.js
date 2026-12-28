@@ -313,6 +313,11 @@ export class Bar {
             if (node.hover) this.owner.schedulePrewarm(this,kind,node,detail);
             else this.owner.cancelPrewarm(node);
         });
+        // A fast click can beat the hover dwell. Use the time while the
+        // button is held, but leave opening and focus to the normal click.
+        node.connect('notify::pressed',()=>{
+            if (node.pressed) this.owner.schedulePrewarm(this,kind,node,detail);
+        });
         node.connect('destroy',()=>this.owner.cancelPrewarm(node));
     }
 

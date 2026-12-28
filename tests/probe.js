@@ -366,7 +366,9 @@ export async function probe(ext) {
                 assert(home.mesh==='ember','Reset should restore Ember');
             }
             if (kind==='more') {
-                assert(labels(p).includes('AI usage'),'Shared AI entry missing in More');
+                const usage = descendants(p).find(node=>node instanceof St.Button && node.accessible_name==='AI usage');
+                assert(usage && ['Claude','Codex'].every(name=>labels(usage).includes(name)),
+                    'Shared AI entry missing provider labels in More');
                 ext.feed.readings.set('ip',{value:[['Local network','192.0.2.24']]});
                 ext.pane.update('ip');
                 await wait(220);
