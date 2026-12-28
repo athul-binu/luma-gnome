@@ -2,4 +2,8 @@ Copyright (C) 2026 Luma contributors
 
 Luma's original source code is licensed under the GNU General Public License, version 3 or (at your option) any later version (SPDX: GPL-3.0-or-later). See LICENSE for the full text of GPL version 3.
 
-This notice does not grant rights to third-party material, Luma branding, artwork, screenshots, fonts, or audio and video assets. See THIRD_PARTY.md and any asset-specific license notices for their terms.
+Luma illustrations and backgrounds listed in THIRD_PARTY.md are licensed under
+Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
+Luma branding is reserved. The original logo may accompany unmodified builds.
+Albert Sans is licensed under SIL OFL 1.1. See extension/assets/fonts/OFL.txt.
+Separate terms apply to third-party material and promotional media. See THIRD_PARTY.md.

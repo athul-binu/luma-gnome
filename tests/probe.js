@@ -617,7 +617,7 @@ export async function probe(ext) {
             const businessCard = ext.notices.active;
             assert(businessCard?.bar===small && wide.playing,'Wrong alert display');
             assert(descendants(businessCard.actor).some(a=>a instanceof St.Icon &&
-                a.gicon?.get_file?.()?.get_basename()==='whatsapp.png'),'Missing WhatsApp icon');
+                a.gicon?.get_names?.().includes('chat-message-new-symbolic')),'Missing generic messaging icon');
             assert(labels(businessCard.actor).filter(Boolean).join()==='WhatsApp Business,New message','Account preview exposed sender or text');
             await wait(300);
             await snap(small.m,'contextual-alert',130);

@@ -33,3 +33,9 @@ For full removal, first reopen **Luma Setup** or run **Luma Setup.sh** and choos
 If you installed the Ubuntu package, you can then run `sudo apt remove luma-setup`. Removing just the package leaves each user's extension in place. Reinstall the package or open the ZIP setup window if you still need to remove the extension.
 
 If you cannot use the desktop, press **Ctrl + Alt + F3**, sign in with your regular account and run `~/.local/bin/luma-desktop restore`. This disables Luma and keeps the installed files. You can also remove it from the extracted folder with `/usr/bin/python3 -B tools/uninstall.py --yes`.
+
+## Desktop font
+
+Setup includes Albert Sans and its SIL Open Font License. It links the bundled font directory into the current user's data directory at `fonts/luma@athul.local`. It leaves existing files in place and removes only its own link during uninstallation. No font download or system-wide font change is required. GNOME preferences and Setup use the desktop’s native GTK typography.
+
+Older updaters through v45 skip font files in ZIPs. The bar still works with the desktop fallback. Run the new Setup once to get Albert Sans immediately on those systems. Future updates made by the new updater carry the font and license together.

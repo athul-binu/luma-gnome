@@ -136,6 +136,14 @@ class UpdateTests(unittest.TestCase):
                 update.run(self.root)
             download.assert_not_called()
 
+    def test_font_and_license_travel_together(self):
+        for name in ('AlbertSans.ttf', 'OFL.txt'):
+            with zipfile.ZipFile(self.archive,'w') as z:
+                z.writestr('Luma/extension/metadata.json',json.dumps(self.version))
+                z.writestr('Luma/extension/assets/fonts/'+name,b'partial')
+            with self.assertRaisesRegex(update.UpdateError,'Albert Sans'):
+                update.unpack(self.archive,self.root/('partial-'+name))
+
     def test_untrusted_paths_and_links(self):
         link = zipfile.ZipInfo('release/extension/link.py')
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
