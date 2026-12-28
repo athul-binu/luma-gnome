@@ -53,7 +53,7 @@ PY
     mkdir -p "$XDG_DATA_HOME/applications" 
     cp "$ROOT/tests/fixture.py" "$ROOT/tests/fixture-player.py" "$RUN/"
     # Use local fixtures to avoid depending on release-specific Ubuntu wallpapers.
-    cp "$ROOT/extension/assets/codex.png" "$RUN/cover.png"
+    cp "$ROOT/extension/assets/mesh-lagoon.png" "$RUN/cover.png"
     /usr/bin/python3 -B - "$RUN" <<'PY'
 import sys
 from pathlib import Path

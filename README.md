@@ -265,9 +265,11 @@ Captured from a private GNOME session with temporary favorites, sample Codex and
 
 [Visual review and design choices](VISUAL-REVIEW.md)
 
-The Codex usage widget uses an unchanged copy of the [original Codex app icon](https://github.com/backnotprop/orchestrator/blob/main/assets/providers/codex-icon-light.png) to identify the service.
-
-The WhatsApp shortcuts and alert pill use the [WhatsApp Web favicon](https://web.whatsapp.com/favicon.ico) to identify the service.
+The Codex usage widget and WhatsApp shortcuts use generic terminal and messaging
+icons from the installed system theme. Service names identify the integrations;
+The live UI uses system-theme artwork; existing captures can still show the
+former logos. See [THIRD_PARTY.md](THIRD_PARTY.md) for the asset audit,
+historical asset sources and remaining permission checks.
 
 ## Inspiration
 

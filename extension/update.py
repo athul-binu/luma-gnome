@@ -189,6 +189,8 @@ def unpack(archive, directory):
     meta = metadata((source/'metadata.json').read_bytes())
     if meta['version'] < 34:
         raise UpdateError('This ZIP predates the Luma updater. Choose v34 or newer.')
+    # codex.png is now a copy of our Lagoon texture, retained because older
+    # installed updaters require this path before accepting a new release ZIP.
     required = ('extension.js','prefs.js','session.py','doctor.py','readings.py','stylesheet.css',
                 'deploy.py','update.py','assets/codex.png','schemas/org.gnome.shell.extensions.luma.gschema.xml')
     if not (directory/'tools/loader.js').is_file() or any(not (source/f).is_file() for f in required):

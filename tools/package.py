@@ -31,7 +31,7 @@ else:
               'CONTRIBUTING.md','SECURITY.md','package.json']
     files += [str(path.relative_to(root)) for path in (root/'.github').rglob('*.yml')]
     files += [str(path.relative_to(root)) for path in (root/'packaging').iterdir() if path.is_file()]
-files += [name for name in ('LICENSE','NOTICE','THIRD_PARTY.md') if (root/name).is_file()]
+files += [name for name in ('LICENSE','NOTICE','THIRD_PARTY.md','docs/asset-audit.sha256') if (root/name).is_file()]
 for section in sections:
     for source in (root/section).rglob('*'):
         if source.is_file() and source.suffix in ('.js','.mjs','.py','.xml','.css','.json','.sh','.png','.gif'):

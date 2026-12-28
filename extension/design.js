@@ -11,12 +11,9 @@ const chipFills = {
     ram:[0xbe9dff,0x9771e7],
 };
 const tau = 2*Math.PI;
-const codexArtwork = Gio.File.new_for_uri(import.meta.url).get_parent()
-    .resolve_relative_path('assets/codex.png');
-const codexImage = new Gio.FileIcon({file: codexArtwork});
-const whatsappArtwork = Gio.File.new_for_uri(import.meta.url).get_parent()
-    .resolve_relative_path('assets/whatsapp.png');
-export const whatsappImage = new Gio.FileIcon({file: whatsappArtwork});
+// Identify services by name and use the user's system theme, not bundled logos.
+const codexImage = Gio.ThemedIcon.new_from_names(['utilities-terminal-symbolic','application-x-executable-symbolic']);
+export const whatsappImage = Gio.ThemedIcon.new_from_names(['chat-message-new-symbolic','mail-message-new-symbolic']);
 
 const claudeImage = Gio.ThemedIcon.new_from_names(['claude-desktop','claude','starred-symbolic']);
 export function quotaIcon(key, size = 24) {
