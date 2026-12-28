@@ -22,6 +22,9 @@ sys.path.insert(0,'extension')
 import update
 package, work = map(Path, sys.argv[1:])
 assert update.unpack(package, work/'update') == update.metadata(Path('extension/metadata.json').read_bytes())
+for filename in ('AlbertSans.ttf', 'OFL.txt'):
+    src = Path('extension/assets/fonts')/filename
+    assert (work/'update'/src).read_bytes() == src.read_bytes()
 PY
 unzip -q "$out/$name" -d "$work"
 test -x "$work/Luma/Luma Setup.sh"

@@ -1,6 +1,8 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import Shell from 'gi://Shell';
+import {fallback,resolveServices} from './serviceIcons.js';
 import Cairo from 'cairo';
 import {animate,box,center,icon,label} from './support.js';
 
@@ -11,20 +13,40 @@ const chipFills = {
     ram:[0xbe9dff,0x9771e7],
 };
 const tau = 2*Math.PI;
-const codexArtwork = Gio.File.new_for_uri(import.meta.url).get_parent()
-    .resolve_relative_path('assets/codex.png');
-const codexImage = new Gio.FileIcon({file: codexArtwork});
-const whatsappArtwork = Gio.File.new_for_uri(import.meta.url).get_parent()
-    .resolve_relative_path('assets/whatsapp.png');
-export const whatsappImage = new Gio.FileIcon({file: whatsappArtwork});
+// Keep the compact bar, open panels and notifications on the same icon set.
+export class ServiceIcons {
+    constructor() {
+        this.actors = new Map();
+        this.icons = {};
+        this.apps = Shell.AppSystem.get_default();
+        this.theme = new St.IconTheme();
+        this.refresh();
+    }
 
-const claudeImage = Gio.ThemedIcon.new_from_names(['claude-desktop','claude','starred-symbolic']);
-export function quotaIcon(key, size = 24) {
-    return new St.Icon({gicon: key === 'claude' ? claudeImage : codexImage, icon_size: size, y_align: center});
-}
+    refresh() {
+        this.pending?.cancel();
+        const cancel = this.pending = new Gio.Cancellable();
+        resolveServices(this.apps.get_installed(), name => !!this.theme.lookup_icon(name,24,0), cancel)
+            .then(icons => {
+                if (cancel.is_cancelled()) return;
+                this.icons = icons;
+                for (const [actor,key] of this.actors) actor.gicon = icons[key];
+            }).catch(error => { if (!cancel.is_cancelled()) console.error(error); });
+    }
 
-export function whatsappIcon(size = 17) {
-    return new St.Icon({gicon: whatsappImage, icon_size: size, y_align: center});
+    create(key, size) {
+        const backup = fallback(key);
+        const actor = new St.Icon({gicon:this.icons[key] ?? backup, fallback_gicon:backup,
+            icon_size:size, y_align:center});
+        this.actors.set(actor,key);
+        actor.connect('destroy',()=>this.actors.delete(actor));
+        return actor;
+    }
+
+    destroy() {
+        this.pending?.cancel();
+        this.actors.clear();
+    }
 }
 
 export function batteryReading(percent, plugged, light = false) {

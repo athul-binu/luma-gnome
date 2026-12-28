@@ -4,7 +4,6 @@ set -eu
 unset LD_LIBRARY_PATH GNOME_SHELL_SESSION_MODE WAYLAND_DISPLAY DISPLAY SESSION_MANAGER XAUTHORITY GTK_MODULES
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [[ "${1:-}" != inner ]]; then
-    export LUMA_FONTS="$HOME/.local/share/fonts"
     RUN=$(mktemp -d /tmp/luma-session.XXXXXXXX)
     echo "$RUN"
     export RUN ROOT
@@ -18,10 +17,6 @@ if [[ "${1:-}" != inner ]]; then
     exec dbus-run-session -- bash "$ROOT/tests/isolated.sh" inner 2>"$RUN/bus.log"
 fi
 if [[ "$HOME" == /tmp/luma-session.*/home && "$HOME" = "$RUN/home" && -n "$DBUS_SESSION_BUS_ADDRESS" ]]; then
-    if [[ -e "$LUMA_FONTS/BearSansUI-Regular.otf" ]]; then
-        mkdir -p "$XDG_DATA_HOME/fonts"
-        for font in "$LUMA_FONTS"/BearSansUI*.otf; do ln -s "$font" "$XDG_DATA_HOME/fonts/"; done
-    fi
     gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com']"
     if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
         choices=$(/usr/bin/python3 -B -c 'import json,sys;sys.path.insert(0,sys.argv[1]);from onboarding import DEFAULTS;print(json.dumps(DEFAULTS))' "$ROOT/tools")
@@ -50,10 +45,14 @@ PY
         mkdir -p "$HOME/.local/bin"
         install -m 0700 "$ROOT/tests/fixture-codex.py" "$HOME/.local/bin/codex"
     fi
-    mkdir -p "$XDG_DATA_HOME/applications" 
+    if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
+        test -f "$XDG_DATA_HOME/fonts/luma@athul.local/AlbertSans.ttf"
+        test -f "$XDG_DATA_HOME/fonts/luma@athul.local/OFL.txt"
+    fi
+    mkdir -p "$XDG_DATA_HOME/applications"
     cp "$ROOT/tests/fixture.py" "$ROOT/tests/fixture-player.py" "$RUN/"
     # Use local fixtures to avoid depending on release-specific Ubuntu wallpapers.
-    cp "$ROOT/extension/assets/codex.png" "$RUN/cover.png"
+    cp "$ROOT/extension/assets/mesh-lagoon.png" "$RUN/cover.png"
     /usr/bin/python3 -B - "$RUN" <<'PY'
 import sys
 from pathlib import Path
@@ -133,6 +132,7 @@ if [[ -n "${LUMA_SETUP_TEST:-}" ]]; then
     [[ "$info" == *'"active": true'* && "$info" == *'"handover": true'* && "$info" == *'"pending": false'* ]]
     test "$(gsettings --schemadir "$DEST/schemas" get org.gnome.shell.extensions.luma clipboard-enabled)" = false
     /usr/bin/python3 -B "$ROOT/tools/uninstall.py" --yes
+    test ! -L "$XDG_DATA_HOME/fonts/luma@athul.local"
     test ! -e "$HOME/.local/bin/luma-desktop"
     test ! -e "$XDG_DATA_HOME/gnome-shell/extensions/luma@athul.local"
     test ! -e "$XDG_STATE_HOME/luma/handover.json"

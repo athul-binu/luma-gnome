@@ -22,7 +22,7 @@ function icon(name) {
   return '<svg class="icon i-'+name+'" viewBox="0 0 24 24" fill="'+(fill?'currentColor':'none')+
     '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';
 }
-// Actual GNOME Shell 50 captures from Luma v41. Sizes are the panel bounds
+// Luma captures from GNOME Shell 50. Sizes are the panel bounds
 // in the test session. Each opening is a one-shot transparent WebP.
 const previews = {
   today: ['Today','Daily','lagoon','today','Open the clock for your forecast, schedule, timers and saved files.'],
@@ -100,22 +100,22 @@ async function loadPanel(key, animate) {
 }
 
 const panelSizes = {
-  today: [360, 673],
-  timer: [360, 398],
-  focus: [360, 432],
-  stash: [360, 480],
-  calendar: [360, 496],
-  drop: [360, 138],
-  weather: [360, 584],
-  cpu: [400, 481],
-  ram: [400, 393],
-  gpu: [400, 350],
-  ai: [400, 321],
-  apps: [490, 592],
-  flow: [394, 550],
-  sound: [360, 420],
+  today: [360, 659],
+  timer: [360, 396],
+  focus: [360, 430],
+  stash: [360, 475],
+  calendar: [360, 489],
+  drop: [360, 136],
+  weather: [360, 568],
+  cpu: [400, 476],
+  ram: [400, 389],
+  gpu: [400, 348],
+  ai: [400, 320],
+  apps: [490, 593],
+  flow: [394, 541],
+  sound: [360, 412],
   alerts: [380, 96],
   headphones: [316, 122],
   wired: [316, 122],
-  music: [360, 772],
+  music: [360, 759],
 };

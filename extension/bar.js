@@ -4,7 +4,7 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 import UPower from 'gi://UPowerGlib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {batteryReading,chip,quotaIcon,cover,glass,plot,usageRings,whatsappIcon} from './design.js';
+import {batteryReading,chip,cover,glass,plot,usageRings} from './design.js';
 import {appList, capacity, fitWidgets, memorySize, overlap, quotaKeys, quotaWindows} from './model.js';
 import {after, animate, box, button, cancel, center, icon, label, row} from './support.js';
 import {SessionClock} from './sessions.js';
@@ -189,7 +189,7 @@ export class Bar {
         this.tray.visible = false;
         if (!compact) {
             this.small(tools, 'Clipboard history', 'edit-paste-symbolic', b => owner.open(this, 'history', b));
-            tools.add_child(button('WhatsApp',whatsappIcon(),b=>owner.open(this,'whatsapp',b),'lu-mini'));
+            tools.add_child(button('WhatsApp',owner.serviceIcons.create('whatsapp',17),b=>owner.open(this,'whatsapp',b),'lu-mini'));
         }
         this.ncount = label('', 'lu-badge');
         this.notices = button('Notifications', row(icon('preferences-system-notifications-symbolic'),
@@ -287,7 +287,7 @@ export class Bar {
         for (const key of providers) {
             const value = this.values[key] = label('—','lu-ai-value');
             const chart = this.charts[key] = usageRings(()=>quotaWindows(this.owner.feed.get(key)));
-            const part = this.stats[key] = row(quotaIcon(key,18),chart,value);
+            const part = this.stats[key] = row(this.owner.serviceIcons.create(key,18),chart,value);
             group.add_child(part);
         }
         this.ai = button('AI usage',group,b=>this.owner.open(this,'usage',b),'lu-stat lu-reading');

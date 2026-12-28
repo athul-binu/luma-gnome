@@ -9,7 +9,7 @@ import {soundOutputs} from './audio.js';
 import {Flow} from './flow.js';
 import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
 import {after, animate, box, button, cancel, center, connect, dispose, icon, label, launch, row} from './support.js';
-import {artworkBackdrop,capacityBar,chartTones,chip,quotaIcon,coreActivity,coreGroupSize,cover,panelSurface,plot,quotaRings,quotaTones,ring,whatsappIcon} from './design.js';
+import {artworkBackdrop,capacityBar,chartTones,chip,coreActivity,coreGroupSize,cover,panelSurface,plot,quotaRings,quotaTones,ring} from './design.js';
 import {memorySize,quotaKeys,quotaWindows,search} from './model.js';
 import {reading, metricName} from './bar.js';
 import {ClockMotion} from './motion.js';
@@ -787,10 +787,11 @@ export class Pane {
             stats.add_child(btn);
         }
         this.content.add_child(stats);
-        const quotas = row(text('AI usage','lu-tab'));
+        const quotas = row();
         for (const key of quotaKeys) {
             const value = this.nodes[key] = label('—','lu-value');
-            quotas.add_child(quotaIcon(key,20));
+            quotas.add_child(this.owner.serviceIcons.create(key,20));
+            quotas.add_child(text(metricName[key],'lu-tab'));
             quotas.add_child(value);
         }
         this.content.add_child(button('AI usage',quotas,()=>this.owner.open(this.bar,'usage',this.anchor),'lu-pick'));
@@ -801,7 +802,7 @@ export class Pane {
         this.lastIP=null;
         this.section('WORKSPACE');
         this.pair(['Clipboard','edit-paste-symbolic',()=>this.jump('history')],
-            ['WhatsApp',whatsappIcon(18),()=>this.jump('whatsapp')]);
+            ['WhatsApp',this.owner.serviceIcons.create('whatsapp',18),()=>this.jump('whatsapp')]);
         this.pair(['Screenshot','camera-photo-symbolic',()=>{
             this.owner.close(true);
             Screenshot.showScreenshotUI();
@@ -1156,7 +1157,7 @@ export class Pane {
         this.providers = {};
         for (const key of quotaKeys) {
             const section = box('lu-ai-section',true);
-            const heading = row(quotaIcon(key,30),label(metricName[key],'lu-ai-name'));
+            const heading = row(this.owner.serviceIcons.create(key,30),label(metricName[key],'lu-ai-name'));
             const badge = label('','lu-ai-badge');
             heading.add_child(badge);
             const url = key === 'claude' ? 'https://claude.ai/settings/usage' : 'https://chatgpt.com/codex/settings/usage';
