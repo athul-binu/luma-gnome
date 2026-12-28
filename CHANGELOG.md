@@ -13,15 +13,15 @@
 
 - Keep GNOME compositing while the bar is visible over a window on the built-in display. This addresses the whole row disappearing over maximized apps on a hybrid-graphics laptop. Luma releases its request after the bar hides.
 
-## Unreleased · v44
+### Included development build v44
 
 - Moving the pointer back into the bar during its closing animation now reverses the fade. After it closes, the normal edge trigger and reveal delay still apply.
 
-## Unreleased · v43
+### Included development build v43
 
 - Fixed a flicker when moving from Today back to the screen edge over a maximized window. Luma checks the pointer position before hiding the revealed bar and keeps the configured delays.
 
-## Unreleased · v42
+### Included development build v42
 
 - Install the Ubuntu package and open **Luma Setup** from Applications. The ZIP remains available. Both install the same per-user extension and support live updates and rollback.
 - Release checks build both formats on Ubuntu 24.04 and 26.04 and publish each installer with its own SHA-256 checksum on version tags.
