@@ -35,7 +35,9 @@ def wait_for(check):
 wait_for(lambda: status()['active'] and status()['handover'])
 initial = status()
 archive = os.environ.get('LUMA_SMOKE_UPGRADE_ZIP')
-if archive:
+installer = os.environ.get('LUMA_SMOKE_UPGRADE_INSTALLER')
+assert not (archive and installer), 'Choose ZIP or installer upgrade, not both'
+if archive or installer:
     baseline = Path(os.environ['LUMA_SMOKE_BASELINE'])
     old_version = json.loads((baseline / 'extension/metadata.json').read_text())['version']
     assert old_version < candidate
@@ -68,6 +70,9 @@ if archive:
         [control, 'update', '--check', '--json', '--file', archive], text=True))
     assert check['state'] == 'available' and check['version'] == candidate, check
     subprocess.run([control, 'update', '--file', archive, '--expect', check['revision']], check=True)
+    wait_for(lambda: status()['running_version'] == candidate)
+elif installer:
+    subprocess.run(['/usr/bin/python3', '-B', Path(installer) / 'tools/install.py'], check=True)
     wait_for(lambda: status()['running_version'] == candidate)
 
 active = status()
@@ -120,7 +125,8 @@ def panel_restored():
 
 
 wait_for(panel_restored)
-result = {'kind': 'upgrade' if archive else 'fresh', 'from': initial['installed_version'],
+result = {'kind': 'zip-upgrade' if archive else 'deb-upgrade' if installer else 'fresh',
+          'from': initial['installed_version'],
           'to': candidate, 'active_status': active, 'desktop_settings_restored': True,
           'ubuntu_dock_active_after_uninstall': True, 'restored_ui': restored_ui,
           'preferences_and_pins_preserved': True}

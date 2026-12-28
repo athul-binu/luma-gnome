@@ -30,6 +30,8 @@ does not reuse the older mixed 24.04/26.04 environment. A headless compositor
 and scripted GTK tests do not complete the manual GDM login/sign-out/sign-in,
 physical-display, GPU, suspend/resume or real audio-device checks. Those remain
 explicit manual checks until performed on a clean Ubuntu 24.04 Wayland desktop.
+Use the [candidate smoke checklist](docs/release-v0.46.0-smoke.md) for those
+remaining steps and for repeating the exact-baseline automated tests.
 Asset permissions still marked unresolved in THIRD_PARTY.md also remain open;
 preparing the candidate does not publish a tag/release or make the repo public.
 
