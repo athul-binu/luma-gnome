@@ -799,21 +799,22 @@ export default class Luma extends Extension {
         this.cancelPrewarm();
         const needed = () => {
             const cached = this.widgetCache.get(kind);
-            return !cached || (cached.prewarmed && !cached.canReuse(bar,anchor,detail));
+            return !cached || ((cached.prewarmed || anchor.pressed) && !cached.canReuse(bar,anchor,detail));
         };
         const eligible = () => this.live && !bar.dead && bar.shown && anchor.mapped &&
-            anchor.hover && !anchor.pressed && !Main.overview.visible && !Main.sessionMode.isLocked &&
+            anchor.hover && !Main.overview.visible && !Main.sessionMode.isLocked &&
             !this.pane && !this.retired.size && !this.nativeMenu && !this.headset && !this.notices.active &&
             needed();
         if (!eligible()) return;
-        // Give input and redraws priority. A click before the dwell ends
-        // cancels the timeout and follows the normal immediate open path.
-        const timer = GLib.timeout_add(GLib.PRIORITY_LOW,65,()=>{
+        // A press skips the dwell. Input and redraws still have priority,
+        // and a release before this runs cancels it in open().
+        const timer = GLib.timeout_add(GLib.PRIORITY_LOW,anchor.pressed ? 0 : 65,()=>{
             this.prewarm = null;
             if (!eligible()) return GLib.SOURCE_REMOVE;
-            // Never evict a panel the user actually opened for a prediction.
+            // Hover alone must never evict an opened widget. A press can
+            // reserve the slot that opening this widget would take anyway.
             this.discardPrediction();
-            if (this.widgetCache.size>=WIDGET_CACHE_LIMIT) return GLib.SOURCE_REMOVE;
+            if (!anchor.pressed && this.widgetCache.size>=WIDGET_CACHE_LIMIT) return GLib.SOURCE_REMOVE;
             let pane;
             try {
                 pane = new Pane(this,bar,kind,anchor,detail,false);

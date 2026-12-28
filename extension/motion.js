@@ -197,12 +197,12 @@ export class ClockMotion {
         if (!opening && !sidePill && bar.shown)
             this.returning = {start:from.bounds[2],width:to[2],at:0,progress:0};
         const staged = opening && !!this.pane.staged;
-        const draw = time => {
-            if (staged && time>0) this.pane.revealRows(time);
+        const draw = (time, reveal = true) => {
+            if (staged && reveal) this.pane.revealRows(time);
             const geometry = opening ? easeOut(time) : smooth(overlay ? clamp((time-.06)/.94) : time);
             const content = overlay
                 ? smooth(clamp(opening ? (time-.2)/.58 : (time-.04)/.64))
-                : opening ? smooth(clamp((time - .35) / .55)) : easeOut(clamp(time / .52));
+                : opening ? smooth(clamp((time - .10) / .62)) : easeOut(clamp(time / .52));
             // Size changes from live content are allowed without querying
             // transformed stage coordinates or allocating new arrays per frame.
             if (opening) {
@@ -218,7 +218,7 @@ export class ClockMotion {
             if (staged) {
                 // Row allocations arrive over several frames. Accelerate the
                 // vertical reveal after the horizontal motion has begun.
-                const vertical = easeOut(time*time);
+                const vertical = easeOut(time * (.5 + .5*time));
                 bounds[3] = mix(from.bounds[3],Math.max(from.bounds[3],to[3]),vertical);
                 bounds[1] = bar.bottom ? bar.y+bar.h-bounds[3] : bar.y;
             }
@@ -246,8 +246,23 @@ export class ClockMotion {
             // text size stay fixed, and only this panel has a frame callback.
             actor.set_clip(x - actor.x, y - actor.y - actor.translation_y, width, height);
         };
-        draw(0);
-        timeline.connect('new-frame', () => draw(timeline.get_progress()));
+        draw(0, false);
+        // The first tick is normally at zero. Move the pill a little on that
+        // paint, before asking St to lay out any of the cold content.
+        const lead = staged ? 6 : 0;
+        let displayed = 0;
+        timeline.connect('new-frame', (_timeline, elapsed) => {
+            // Ease through a missed frame visually. Leave Clutter's clock
+            // running so dropped frames never extend the opening deadline.
+            if (opening && !overlay) {
+                const gap = elapsed - displayed;
+                const step = Math.max(18, gap * .23);
+                // The visual lag cannot exceed the time left in the opening.
+                const remaining = duration - elapsed;
+                displayed = Math.max(Math.min(elapsed, displayed + step), elapsed - remaining);
+            } else displayed = elapsed;
+            draw(mix(lead / duration, 1, displayed / duration), elapsed > 0);
+        });
         timeline.connect('completed', () => {
             this.timeline = null;
             if (opening) this.settle();
