@@ -10,7 +10,7 @@ import {Flow} from './flow.js';
 import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
 import {after, animate, box, button, cancel, center, connect, dispose, icon, label, launch, layoutPanel, panelHost, prepareChildStyles, row, watchPanelHover} from './support.js';
 import {artworkBackdrop,capacityBar,chartTones,chip,coreActivity,coreGroupSize,cover,panelSurface,plot,quotaRings,quotaTones,ring} from './design.js';
-import {memorySize,quotaKeys,quotaWindows,search} from './model.js';
+import {memorySize,quotaWindows,search} from './model.js';
 import {reading, metricName} from './bar.js';
 import {ClockMotion} from './motion.js';
 import {sessionTiles,SessionView} from './sessions.js';
@@ -234,7 +234,7 @@ export class Pane {
             this.refreshDay();
         } else if (this.kind==='stats') this.refreshReadings();
         else if (this.kind==='weather') this.weather();
-        else if (this.kind==='usage') for (const key of quotaKeys) this.refreshQuota(key);
+        else if (this.kind==='usage') for (const key of this.bar.quotaProviders) this.refreshQuota(key);
         else if (this.kind==='flow') this.controls.resume();
         this.agenda?.show();
         if (!this.built) prepareChildStyles(this.panel);
@@ -755,14 +755,16 @@ export class Pane {
             stats.add_child(btn);
         }
         this.content.add_child(stats);
-        const quotas = row();
-        for (const key of quotaKeys) {
-            const value = this.nodes[key] = label('—','lu-value');
-            quotas.add_child(this.owner.serviceIcons.create(key,20));
-            quotas.add_child(text(metricName[key],'lu-tab'));
-            quotas.add_child(value);
+        if (this.bar.quotaProviders.length) {
+            const quotas = row();
+            for (const key of this.bar.quotaProviders) {
+                const value = this.nodes[key] = label('—','lu-value');
+                quotas.add_child(this.owner.serviceIcons.create(key,20));
+                quotas.add_child(text(metricName[key],'lu-tab'));
+                quotas.add_child(value);
+            }
+            this.content.add_child(button('AI usage',quotas,()=>this.owner.open(this.bar,'usage',this.anchor),'lu-pick'));
         }
-        this.content.add_child(button('AI usage',quotas,()=>this.owner.open(this.bar,'usage',this.anchor),'lu-pick'));
         this.section('SYSTEM & NETWORK');
         this.line('Home storage used','disk');
         this.ips=box('lu-stat-body',true);
@@ -1091,7 +1093,7 @@ export class Pane {
         if (this.metric && (!changed || changed===this.metric || this.metric==='cpu' && changed==='cores'))
             this.updateMetric(changed);
         if (!this.dead && this.updateProcesses && (!changed || changed==='top-'+this.metric)) this.updateProcesses();
-        for (const key of ['cpu','gpu','ram',...quotaKeys,'disk']) {
+        for (const key of ['cpu','gpu','ram',...this.bar.quotaProviders,'disk']) {
             if (changed && changed!==key || !this.nodes[key]) continue;
             const next=reading(this.feed,key);
             if (this.nodes[key].text!==next) this.nodes[key].text=next;
@@ -1128,7 +1130,7 @@ export class Pane {
 
     usage() {
         this.providers = {};
-        for (const key of quotaKeys) {
+        for (const key of this.bar.quotaProviders) {
             const section = box('lu-ai-section',true);
             const heading = row(this.owner.serviceIcons.create(key,30),label(metricName[key],'lu-ai-name'));
             const badge = label('','lu-ai-badge');
@@ -1465,7 +1467,7 @@ export class Pane {
         }
         if (this.providers) {
             if (this.providers[key]) this.refreshQuota(key);
-            else if (!key || key==='clock') for (const provider of quotaKeys) this.refreshQuota(provider);
+            else if (!key || key==='clock') for (const provider of this.bar.quotaProviders) this.refreshQuota(provider);
         }
         if (key === 'history' && this.kind === 'history' || key === 'displays' && this.kind === 'display' ||
             key === 'notifications' && this.kind === 'whatsapp') {

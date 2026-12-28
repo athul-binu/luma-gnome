@@ -70,11 +70,11 @@ Hover over the center clock to open Today. Click to pin it open. The panel expan
 
 ## AI usage
 
-Claude and Codex share one pill. The percentage and outer blue ring show weekly usage when available. The lighter inner ring shows the shorter window. Click anywhere on the pill or open **More → AI usage** to see both providers, local reset times and remaining quota together. The daily allowance divides the remaining weekly percentage by the time until reset. Click a provider name to open its usage page.
+Claude and Codex share one pill. The percentage and outer blue ring show weekly usage when available. The lighter inner ring shows the shorter window. Click anywhere on the pill or open **More → AI usage** to see enabled providers, local reset times and remaining quota together. The daily allowance divides the remaining weekly percentage by the time until reset. Click a provider name to open its usage page.
 
 ![AI limits with sample readings](previews/ai-limits.png)
 
-Choose which providers appear on the bar in **Luma settings → Widgets → AI usage**. For Claude Code, click **Connect** and start a new Claude Code session. Once your account supplies limits, the bar picks them up within 15 seconds while visible. A dash means no reading is available. Claude Desktop on its own does not supply readings.
+Choose providers in **Luma settings → Widgets → AI usage**. Turning a provider off hides it from the pill, AI limits and More, and stops Luma requesting its readings. Turning both off hides the AI shortcut. The Claude Code connector stays configured until you choose **Disconnect**. For Claude Code, click **Connect** and start a new Claude Code session. Once your account supplies limits, the bar picks them up within 15 seconds while visible. A dash means no reading is available. Claude Desktop on its own does not supply readings.
 
 The connector uses [Claude Code’s status-line data](https://code.claude.com/docs/en/statusline). It saves the previous status-line setting under `$XDG_STATE_HOME/luma` and forwards the original input to the existing command. It works without a prior command too. Only percentages, reset times and a recognized model family go into the private `$XDG_CACHE_HOME/luma/claude-usage.json` file. Readings expire at reset or after 24 hours, whichever comes first. Luma makes no Claude API requests. **Disconnect** restores the previous status line if it is still managed by Luma and removes the cached reading. Disconnect before removing Luma.
 

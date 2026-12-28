@@ -148,7 +148,7 @@ export class Bar {
             this.prewarm(this.weather,'weather');
             this.right.add_child(this.weather);
         }
-        const providers = metrics.filter(k=>quotaKeys.includes(k));
+        this.quotaProviders = metrics.filter(k=>quotaKeys.includes(k));
         for (const key of ['ram','cpu','gpu']) {
             if (!metrics.includes(key)) continue;
             const v = label('—', 'lu-read');
@@ -174,7 +174,7 @@ export class Bar {
             const side = split && key !== 'gpu' ? this.left : this.right;
             side.add_child(node);
         }
-        if (providers.length) this.buildUsage(providers);
+        if (this.quotaProviders.length) this.buildUsage();
         const widgets = {weather:this.weather,cpu:this.stats.cpu,ram:this.stats.ram,gpu:this.stats.gpu,ai:this.ai};
         this.order = [...new Set([...owner.settings.get_strv('widget-order'),...Object.keys(widgets)])]
             .filter(key=>Object.hasOwn(widgets,key) && widgets[key]);
@@ -281,10 +281,10 @@ export class Bar {
         }
     }
 
-    buildUsage(providers) {
+    buildUsage() {
         const group = box('lu-ai-row');
         group.style = 'padding: 0 '+this.readingPadding+'px;';
-        for (const key of providers) {
+        for (const key of this.quotaProviders) {
             const value = this.values[key] = label('—','lu-ai-value');
             const chart = this.charts[key] = usageRings(()=>quotaWindows(this.owner.feed.get(key)));
             const part = this.stats[key] = row(this.owner.serviceIcons.create(key,18),chart,value);
@@ -398,7 +398,7 @@ export class Bar {
             const percent = label=>Math.max(natural(label),39*this.scale);
             let main,extra;
             if (key==='ai') {
-                const providers = quotaKeys.filter(k=>this.stats[k]);
+                const providers = this.quotaProviders;
                 main = (providers.length-1)*13*this.scale;
                 extra = 0;
                 for (const k of providers) {
@@ -425,7 +425,7 @@ export class Bar {
                 pill.child.style = full ? 'padding: 0 '+this.readingPadding+'px;' :
                     key==='ai' ? 'padding: 0 6px;' : 'padding: 0 4px; spacing: 4px;';
                 if (key==='ai') {
-                    for (const k of quotaKeys) if (this.values[k]) this.values[k].visible = full;
+                    for (const k of this.quotaProviders) this.values[k].visible = full;
                 } else {
                     this.charts[key].visible = full;
                     if (key==='ram') this.ramGB.visible = full && !!this.hasRamSize;
@@ -571,7 +571,7 @@ export class Bar {
                     return period + used + '%';
                 }).join(', ');
                 this.stats[key].accessible_name = metricName[key]+' usage '+(usage || 'unavailable');
-                this.ai.accessible_name = quotaKeys.map(k=>this.stats[k]?.accessible_name).filter(Boolean).join(', ');
+                this.ai.accessible_name = this.quotaProviders.map(k=>this.stats[k].accessible_name).filter(Boolean).join(', ');
             } else {
                 const extra = key === 'ram' && this.ramGB.visible ? ', '+this.ramGB.text : '';
                 this.stats[key].accessible_name = metricName[key]+' usage '+value+extra;

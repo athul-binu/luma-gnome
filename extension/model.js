@@ -107,11 +107,15 @@ export function meterLayout(bars, disabled) {
 
 export function demand(bars, panel, metric) {
     const values = new Set();
+    // More and AI limits can show enabled providers that overflowed the bar.
+    const showUsage = panel === 'more' || panel === 'usage';
     for (const bar of bars) {
-        if (!bar.shown) continue;
-        for (const key of bar.metrics) if (meterVisible(bar,key)) values.add(key);
+        for (const key of bar.metrics) {
+            if ((bar.shown && meterVisible(bar,key)) || (showUsage && quotaKeys.includes(key)))
+                values.add(key);
+        }
     }
-    if (panel === 'more') for (const key of ['cpu', 'gpu', 'ram', ...quotaKeys, 'disk', 'ip']) values.add(key);
+    if (panel === 'more') for (const key of ['cpu', 'gpu', 'ram', 'disk', 'ip']) values.add(key);
     if (panel === 'stats') {
         for (const key of ['cpu', 'gpu', 'ram']) values.add(key);
         if (metric === 'cpu') {
@@ -119,7 +123,6 @@ export function demand(bars, panel, metric) {
             values.add('top-cpu');
         } else if (metric === 'ram') values.add('top-ram');
     }
-    if (panel === 'usage') for (const key of quotaKeys) values.add(key);
     if (panel === 'display') values.add('displays');
     return [...values].sort();
 }

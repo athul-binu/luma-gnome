@@ -85,6 +85,12 @@ assert.deepEqual([...fitWidgets(310,sizes).detailed],['cpu']);
 assert.equal(fitWidgets(60,sizes).visible.size,0);
 assert.deepEqual(demand(bars,'display'),['displays']);
 assert.deepEqual(demand(bars,'usage'),['claude','codex']);
+for (const providers of [[], ['claude'], ['codex'], ['claude','codex']]) {
+    const overflow = [{shown:true, metrics:['cpu',...providers], ai:{visible:false}}];
+    assert.deepEqual(demand(overflow,null),['cpu']);
+    assert.deepEqual(demand(overflow,'usage'),[...providers,'cpu']);
+    assert.deepEqual(demand(overflow,'more'),[...providers,'cpu','disk','gpu','ip','ram']);
+}
 assert.deepEqual(demand([{shown:true,metrics:['codex','claude'],ai:{visible:false}}],null),[]);
 assert.deepEqual(meterLayout([
     {shown:false,m:{width:2732},scale:2,metrics:['cpu']},
