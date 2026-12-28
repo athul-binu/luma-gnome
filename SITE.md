@@ -4,23 +4,22 @@ The desktop tour lives in `site/`. Cloudflare serves these files directly. The p
 
 ## Preview and deploy
 
-Run the following commands from the repository root with Node 22.13 or later. Local testing uses a separate SQLite database.
+Run the following commands from the repository root with Node 22.13 or later. The retired signup endpoint returns HTTP 410 Gone and needs no database.
 
 ```sh
 node --test website/worker.test.mjs
-npx wrangler d1 execute luma-early-access --local --file=website/schema.sql
 npx wrangler dev
 ```
 
-The Cloudflare Workers build uses the repository root, no build step and `npx wrangler deploy`. The checked-in Wrangler configuration binds the static files, D1 database and rate limiter. The production schema is already initialized. For a new environment, create a separate D1 database, update the binding and initialize that database with `website/schema.sql` before deployment.
+The Cloudflare Workers build uses the repository root, no build step and `npx wrangler deploy`. Static files are served by the asset handler. The Worker handles `/api/*` without database or rate-limit bindings in production or previews.
 
 ## Previous waitlist and visits
 
 - The waitlist form was removed when the repository became public. The header now points to the GitHub repository. Existing signup records remain in the private database.
 - Use Cloudflare → Storage & databases → D1 → `luma-early-access` → Explore Data → `signups` to view the private list. For a count, run `SELECT COUNT(*) AS signups FROM signups;` in the D1 console. Keep exported addresses private and out of Git.
 - Cloudflare Web Analytics is already enabled on the parent domain. Under Web Analytics → athulbinu.dev, filter **Host equals luma.athulbinu.dev** and **Exclude bots equals Yes**. Visits can include repeat visitors and development checks. No second analytics script is needed.
-- The form posts JSON over the same origin. It sends no addresses in the URL. The Worker uses the client IP for transient rate limiting and does not write it to D1. There is no public endpoint for reading signups.
-- The existing signup endpoint and database remain configured. The public website no longer loads or displays the signup form.
+- The retired endpoint returns HTTP 410 Gone for every method and never reads submitted data or accesses a database. There is no public endpoint for reading signups.
+- Existing production and preview databases remain in Cloudflare. Neither is bound to the website Worker. The archived table definition remains in `website/schema.sql`.
 
 
 ## Content and assets
