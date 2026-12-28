@@ -46,3 +46,7 @@ Luma reads Codex, Claude and WhatsApp icons from local desktop entries or icon t
 [QuickBuds protocol notes](https://github.com/spizganed/QuickBuds/blob/main/docs/OPPO-PROTOCOL.md) informed the optional Bluetooth battery reader. Luma does not bundle QuickBuds. Optional weather data comes from [Open-Meteo](https://open-meteo.com/) and is credited in the interface.
 
 The [SHA-256 inventory](docs/asset-audit.sha256) covers extension assets, previews and website assets in the source tree. Setup packages include only the extension assets and Graphite logo from this inventory.
+
+### Service icons in refreshed previews
+
+The refreshed AI previews, WhatsApp notification screenshot and showcase bar use icons resolved by GNOME from installed application launchers and the active icon theme. OpenAI/Codex, Claude and WhatsApp names and logos belong to their respective owners; the Luma artwork license does not grant rights to those marks. These recordings identify the corresponding integrations and do not imply endorsement. The WhatsApp launcher icon is provided by the locally installed [Papirus theme](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme), whose artwork is licensed under GPL-3.0. No standalone service-logo files are added to the extension. The colourful Yaru application icons also appear in the refreshed showcase video; the Yaru credit above applies to that artwork.
