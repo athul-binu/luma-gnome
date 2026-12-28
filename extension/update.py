@@ -175,7 +175,8 @@ def unpack(archive, directory):
             if relative != 'tools/loader.js' and not relative.startswith('extension/'):
                 continue
             path = directory/relative
-            if path.suffix not in ('.js','.py','.xml','.css','.png','.json'):
+            font = relative in ('extension/assets/fonts/AlbertSans.ttf', 'extension/assets/fonts/OFL.txt')
+            if not font and path.suffix not in ('.js','.py','.xml','.css','.png','.json'):
                 continue
             total += item.file_size
             if total > MAX_SOURCE or item.file_size > 8*1024*1024 or path.exists():
@@ -186,9 +187,14 @@ def unpack(archive, directory):
                 compile(data,relative,'exec')
             path.write_bytes(data)
     source = directory/'extension'
+    fonts = source/'assets/fonts'
+    if (fonts/'AlbertSans.ttf').is_file() != (fonts/'OFL.txt').is_file():
+        raise UpdateError('Missing Albert Sans font or license in the Luma update.')
     meta = metadata((source/'metadata.json').read_bytes())
     if meta['version'] < 34:
         raise UpdateError('This ZIP predates the Luma updater. Choose v34 or newer.')
+    # codex.png is now a copy of our Lagoon texture, retained because older
+    # installed updaters require this path before accepting a new release ZIP.
     required = ('extension.js','prefs.js','session.py','doctor.py','readings.py','stylesheet.css',
                 'deploy.py','update.py','assets/codex.png','schemas/org.gnome.shell.extensions.luma.gschema.xml')
     if not (directory/'tools/loader.js').is_file() or any(not (source/f).is_file() for f in required):

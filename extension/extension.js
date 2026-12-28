@@ -11,6 +11,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
+import {ServiceIcons} from './design.js';
 import {Bar,barInset} from './bar.js';
 import {soundOutputs} from './audio.js';
 import {HeadsetCard} from './headset.js';
@@ -53,6 +54,10 @@ export default class Luma extends Extension {
         this.mixer = Volume.getMixerControl();
         this.scale = St.ThemeContext.get_for_stage(global.stage);
         try {
+            this.serviceIcons = new ServiceIcons();
+            this.cleanup.push(()=>this.serviceIcons.destroy());
+            for (const [obj,signal] of [[this.serviceIcons.apps,'installed-changed'],[this.serviceIcons.theme,'changed']])
+                connect(obj,signal,()=>this.serviceIcons.refresh(),this.cleanup);
             this.sessions = new Sessions(this,previous?.sessions);
             this.stash = new Stash(this);
             this.feed = new Feed(this.path, this.settings, (key, value) => {

@@ -1,6 +1,6 @@
 /* Wallpaper-tinted surfaces. Palette and artwork colors are set by design.js. */
 .lu-bar, .lu-panel {
-    font-family: "Bear Sans UI"; color: #f8f9ff; font-size: 14px; font-weight: 500;
+    font-family: "Albert Sans"; color: #f8f9ff; font-size: 14px; font-weight: 500;
 }
 .lu-rail { spacing: 7px; }
 .lu-island, .lu-clock, .lu-stat {
@@ -66,7 +66,7 @@
 .lu-panel-body { padding: 17px; spacing: 12px; }
 .lu-home-welcome { spacing: 3px; }
 .lu-greeting, .lu-home-time {
-    font-family: "Bear Sans UI Heading"; font-weight: 700; font-size: 18px; color: #ffffff;
+    font-family: "Albert Sans"; font-weight: 700; font-size: 18px; color: #ffffff;
 }
 .lu-home-date { font-size: 13px; color: #bdc7d9; }
 .lu-home-time { font-size: 21px; }
@@ -81,7 +81,7 @@
 .lu-home .lu-city { padding: 10px 12px; }
 .lu-home .lu-legend { color: #d1cfdb; }
 .lu-home .lu-btn:hover, .lu-home .lu-btn:focus { background-color: rgba(193,213,249,.16); }
-.lu-title { font-family: "Bear Sans UI Heading"; font-size: 22px; font-weight: 700; color: #fff; }
+.lu-title { font-family: "Albert Sans"; font-size: 22px; font-weight: 700; color: #fff; }
 .lu-caption { color: #b3b6c0; font-size: 13px; }
 .lu-kicker { color: #aeb3c2; font-size: 11px; font-weight: 700; margin-top: 5px; }
 .lu-btn, .lu-choice, .lu-side, .lu-preview, .lu-pad, .lu-city {
@@ -166,14 +166,14 @@
 .lu-notification .lu-btn { padding: 6px 10px; }
 .lu-headset-info { spacing: 4px; }
 .lu-headset-status { color: #96e1cf; font-size: 12px; font-weight: 600; }
-.lu-headset-name { font-family: "Bear Sans UI Heading"; font-size: 18px; font-weight: 700; }
+.lu-headset-name { font-family: "Albert Sans"; font-size: 18px; font-weight: 700; }
 .lu-headset-levels { spacing: 13px; }
 .lu-headset-cell { spacing: 5px; font-size: 13px; font-weight: 700; }
 .lu-headset-cell .lu-caption { font-size: 12px; }
 .lu-metric-heading { font-size: 13px; font-weight: 700; }
 .lu-metric-device { font-size: 16px; font-weight: 700; }
 .lu-metric-reading {
-    font-family: "Bear Sans UI Heading"; font-size: 29px; font-weight: 700;
+    font-family: "Albert Sans"; font-size: 29px; font-weight: 700;
     color: #f9faff;
 }
 .lu-metric-available { font-size: 20px; font-weight: 700; color: #e4e7ed; }
@@ -258,9 +258,9 @@
     background-gradient-start: #524caa;
     background-gradient-end: #256866;
 }
-.lf-avatar { font-family: "Bear Sans UI Heading"; font-size: 18px; font-weight: 700; color: white; }
+.lf-avatar { font-family: "Albert Sans"; font-size: 18px; font-weight: 700; color: white; }
 .lf-profile { border-radius: 14px; }
-.lf-name, .lf-title { font-family: "Bear Sans UI Heading"; font-weight: 700; font-size: 17px; }
+.lf-name, .lf-title { font-family: "Albert Sans"; font-weight: 700; font-size: 17px; }
 .lf-title { font-size: 19px; padding: 0 5px; }
 .lf-sub { color: #c4cde1; font-size: 12px; font-weight: 500; }
 .lf-cell { color: #9befd1; }

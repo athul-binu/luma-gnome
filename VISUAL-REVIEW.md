@@ -14,7 +14,7 @@ Full review of the Luma-owned bars, panels and media path on GNOME Shell 46. The
 
 | Severity | Location | Before | After | Why |
 | --- | --- | --- | --- | --- |
-| Medium | extension/stylesheet.css:2, extension/bar.js:90 | Ubuntu, 12 px percentages | Bear Sans UI with 14 px readings and reserved space, Bear Sans UI Heading for titles | A larger text size makes compact values easier to read. |
+| Medium | extension/stylesheet.css:2, extension/bar.js:90 | Ubuntu, 12 px percentages | Albert Sans with 14 px readings and reserved space, Albert Sans for titles | A larger text size makes compact values easier to read. |
 | Medium | extension/stylesheet.css:6, extension/design.js:16 | Gray strokes and rectangular shadows | Borderless wallpaper tints and focus-only indicators | Shape and contrast define the controls without darkening the wallpaper around them. |
 | Low | extension/pane.js:236, extension/stylesheet.css:62 | Four plain rows and a generic media glyph | Two-column city cards and an art-colored media section | The grouping makes the place and time readable together. |
 | Medium | extension/pane.js:54, extension/pane.js:845 | Cold panel creation on every click | Smaller entrance transform, continuity on reversal, warm player reuse for 12 seconds | Avoids reconstructing common controls during quick revisits. |

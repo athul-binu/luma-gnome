@@ -74,6 +74,7 @@ def uninstall(erase):
                           [i for i in shell.get_strv(session.DISABLED) if i != session.UUID])
         guard.unlink(missing_ok=True)
         control.unlink(missing_ok=True)
+        deploy.manage_font(target, remove=True)
         shutil.rmtree(target)
     print('Luma removed. ' + ('Settings and pins erased.' if erase else 'Settings and pins preserved.'))
 

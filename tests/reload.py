@@ -89,7 +89,12 @@ def verify_doctor():
     assert any(row['title']=='Readings helper' and row['state']=='ok' for row in rows), rows
     displays = [row for row in rows if row['title'].startswith('Display ')]
     assert len(displays)==3, rows
-    assert any('1366' in row['title'] and 'More' in row['detail'] for row in displays), displays
+    # Real theme/icon widths can let every metric fit even on the small output.
+    # The model and doctor unit tests separately exercise actual overflow.
+    small = [row for row in displays if '1366' in row['title']]
+    assert len(small)==1 and small[0]['detail'].startswith('On bar: '), displays
+    for name in ('CPU', 'Memory', 'GPU', 'Codex', 'Claude'):
+        assert name in small[0]['detail'], small
     assert all(row['state']!='error' for row in rows)
 
 
