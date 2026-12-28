@@ -50,7 +50,9 @@ Plug in your IEMs or connect Bluetooth earbuds and the clock expands for 5.5 sec
 
 Open **More → Luma settings → Bar** to change the size and placement on all monitors. The defaults are 35 px height and 98% width, giving a 162 × 35 px clock at 100% display scaling. Pills sit 9 px from the screen edge with 7 px gaps. Height ranges from 32 to 48 px and width from 90% to 110%.
 
-![Wide bar with sample weather, battery and system readings](previews/bar-wide.png)
+![Wide bar with colourful Ubuntu app icons and sample weather, battery and system readings](previews/bar-wide.png)
+
+The dock uses each installed application’s icon, following your desktop icon theme. These captures use Ubuntu’s colourful Yaru icons.
 
 On displays at least 1880 logical pixels wide, memory and CPU sit beside the pinned apps. Memory shows the percentage and GB in use. On [smaller displays](previews/bar-compact.png), Luma measures the free space on each side. It drops graphs, the second memory value or the AI percentages before moving a pill into **More**. The AI rings remain visible in compact mode.
 
@@ -255,7 +257,7 @@ See [verification notes](VERIFICATION.md) for test coverage and remaining physic
 
 [Wired IEMs and Bluetooth earbuds](#headphone-connections) · [AI usage pill](previews/ai-limits.png)
 
-These GNOME Shell 50 captures use a temporary desktop, sample accounts, simulated hardware readings and Luma’s own backgrounds. The player uses the Lagoon mesh as cover art.
+These GNOME Shell 50 captures use a temporary desktop, sample accounts, simulated hardware readings and Luma’s own backgrounds. The wide, compact and music-playing bars show real Ubuntu application icons; see [icon credits](THIRD_PARTY.md#ubuntu-yaru-icons-in-desktop-captures). The player uses the Lagoon mesh as cover art.
 
 ![System meters and music capsule](previews/playing.png)
 

@@ -22,6 +22,12 @@ The Luma name and branding are reserved. You may include the unaltered Graphite 
 
 No additional license is granted here for the promotional screenshots, animations, showcase film, music or effects. Third-party names, trademarks and theme artwork remain subject to their respective terms. The artwork license covers only the listed underlying assets.
 
+## Ubuntu Yaru icons in desktop captures
+
+The coloured application icons in `site/assets/gnome/pill-dock.webp`, `site/assets/gnome/bar.webp`, `previews/bar-wide.png`, `previews/bar-compact.png` and `previews/playing.png` are rendered from the installed Ubuntu Yaru icon theme. The icons are copyright 2018 Sam Hewitt and the Yaru contributors and licensed under CC BY-SA 4.0. Luma’s contributions to these five captured compositions are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). This grant does not extend to third-party service marks visible in the captures; those remain subject to their owners’ terms. They were captured from GNOME with sample application entries and exported to WebP for Luma. The icons are not Luma original artwork.
+
+Source: [Ubuntu Yaru](https://github.com/ubuntu/yaru). The packaged upstream notices and license terms are in [docs/licenses/yaru-copyright](docs/licenses/yaru-copyright).
+
 ## Fonts
 
 Albert Sans is copyright 2021 The Albert Sans Project Authors. The [desktop variable font](https://github.com/google/fonts/tree/main/ofl/albertsans) and website font are distributed under the SIL Open Font License 1.1. Keep the respective copyright and license notices with the font files.
