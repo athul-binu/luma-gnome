@@ -24,7 +24,7 @@ No additional license is granted here for the promotional screenshots, animation
 
 ## Ubuntu Yaru icons in desktop captures
 
-The coloured application icons in `site/assets/gnome/pill-dock.webp` and `site/assets/gnome/bar.webp` are rendered from the installed Ubuntu Yaru icon theme. The icons are copyright 2018 Sam Hewitt and the Yaru contributors and licensed under CC BY-SA 4.0. These two captured compositions are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were captured from GNOME with sample application entries and exported to WebP for Luma. The icons are not Luma original artwork.
+The coloured application icons in `site/assets/gnome/pill-dock.webp`, `site/assets/gnome/bar.webp`, `previews/bar-wide.png`, `previews/bar-compact.png` and `previews/playing.png` are rendered from the installed Ubuntu Yaru icon theme. The icons are copyright 2018 Sam Hewitt and the Yaru contributors and licensed under CC BY-SA 4.0. Luma’s contributions to these five captured compositions are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). This grant does not extend to third-party service marks visible in the captures; those remain subject to their owners’ terms. They were captured from GNOME with sample application entries and exported to WebP for Luma. The icons are not Luma original artwork.
 
 Source: [Ubuntu Yaru](https://github.com/ubuntu/yaru). The packaged upstream notices and license terms are in [docs/licenses/yaru-copyright](docs/licenses/yaru-copyright).
 
