@@ -8,9 +8,9 @@ import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {soundOutputs} from './audio.js';
 import {Flow} from './flow.js';
 import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
-import {after, animate, box, button, cancel, center, connect, dispose, icon, label, launch, row} from './support.js';
+import {after, animate, box, button, cancel, center, connect, dispose, icon, label, launch, layoutPanel, panelHost, prepareChildStyles, row, watchPanelHover} from './support.js';
 import {artworkBackdrop,capacityBar,chartTones,chip,coreActivity,coreGroupSize,cover,panelSurface,plot,quotaRings,quotaTones,ring} from './design.js';
-import {memorySize,quotaKeys,quotaWindows,search} from './model.js';
+import {memorySize,quotaWindows,search} from './model.js';
 import {reading, metricName} from './bar.js';
 import {ClockMotion} from './motion.js';
 import {sessionTiles,SessionView} from './sessions.js';
@@ -68,8 +68,8 @@ export class Pane {
         this.scale = bar.scale;
         this.cleanup = [];
         this.feed = owner.feed;
-        this.actor = new St.Widget({style_class:'lu-panel',layout_manager:new Clutter.BinLayout(),
-            reactive:true,track_hover:true,can_focus:true});
+        this.panel = new St.Widget({style_class:'lu-panel',layout_manager:new Clutter.BinLayout()});
+        this.actor = panelHost(this.panel);
         this.fromClock = anchor===bar.clock && ['home','calendar','weather','alerts','countdown','focus','stash','drop'].includes(kind);
         // Individual meters own a pill. Flow's network button lives inside
         // one, while toolbar shortcuts share their background with other buttons.
@@ -157,22 +157,21 @@ export class Pane {
         } else body.add_child(this.content);
         if (this.kind === 'home') {
             this.artworkBackdrop = artworkBackdrop(this.feed,this.scale);
-            p.add_child(this.artworkBackdrop);
+            this.panel.add_child(this.artworkBackdrop);
         } else if (!this.fromClock && !this.sidePill && !['flow','usage'].includes(this.kind)) {
             this.surface = panelSurface(this.scale);
-            p.add_child(this.surface);
+            this.panel.add_child(this.surface);
         }
-        p.add_child(body);
-        // Map the completed tree once, avoiding repeated style and
-        // allocation work as the individual tiles are appended.
-        this.buildHidden = this.fromClock || this.sidePill || ['countdown','focus','stash','drop'].includes(this.kind);
-        if (this.buildHidden) p.hide();
+        this.panel.add_child(body);
+        // Assemble every panel offscreen. Adding rows to a visible St tree
+        // invalidates the layout at each insertion.
         Main.layoutManager.addTopChrome(p, {affectsStruts:false});
         if (this.fromClock || this.sidePill) this.motion = new ClockMotion(this);
         p.connect('notify::height', () => this.place());
-        p.connect('notify::hover', () => {
-            if (this.dead) return;
-            if (p.hover) this.timer = cancel(this.timer);
+        watchPanelHover(p, inside => {
+            if (this.dead || !this.hover) return;
+            this.pointerInside = inside;
+            if (inside) this.timer = cancel(this.timer);
             else this.leaveTrigger(this.anchor);
         });
     }
@@ -180,7 +179,8 @@ export class Pane {
     sizeScroll() {
         if (this.scrollBody) {
             const reserved = this.fromClock ? 162 : (this.kind === 'flow' ? 65 : 120) + this.bar.h/this.scale;
-            this.scrollBody.style = 'max-height: '+Math.floor(this.bar.m.height/this.scale-reserved)+'px;';
+            const style = 'max-height: '+Math.floor(this.bar.m.height/this.scale-reserved)+'px;';
+            if (this.scrollBody.style!==style) this.scrollBody.style = style;
             this.scrollBody.vadjustment.value = 0;
         }
     }
@@ -188,7 +188,7 @@ export class Pane {
     prepare() {
         // Lay out the panel outside the stage without input, focus or paint.
         this.dead = this.prewarmed = true;
-        this.slot = this.bar.left.contains(this.anchor) ? 0 : 2;
+        this.slot = this.fromClock ? 1 : this.bar.left.contains(this.anchor) ? 0 : 2;
         this.mount();
         this.motion.surface.hide();
         this.sizeScroll();
@@ -196,70 +196,31 @@ export class Pane {
         this[this.kind]();
         this.built = true;
         const p = this.actor;
-        p.can_focus = false;
+        p.reactive = false;
         p.opacity = 0;
         p.set_clip(0,0,0,0);
         p.set_position(-p.width-10,-10);
-        // Resolve styles one row at a time. Changing St's reactive state
-        // would invalidate the styles again on the first click.
-        this.pendingRows = this.content.get_children().filter(row=>row.visible);
-        for (const row of this.pendingRows) row.hide();
-        this.layoutTimer = GLib.timeout_add(GLib.PRIORITY_LOW,10,()=>{
-            if (this.anchor.hover && this.bar.shown && !this.owner.pane &&
-                !this.owner.notices.active && !this.owner.headset && !Main.overview.visible &&
-                this.pendingRows.length) {
-                if (!p.visible) p.show();
-                this.pendingRows.shift().show();
-                return GLib.SOURCE_CONTINUE;
-            }
-            p.hide();
-            this.layoutTimer = 0;
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-    // Let the capsule move before mapping a cold panel's expensive rows.
-    // The opening clip keeps controls below the moving edge out of view.
-    revealRows(progress) {
-        if (!this.staged) return;
-        const {rows} = this.staged;
-        // Allow the first controls to paint before adding more expensive rows.
-        const pending = progress < .32 ? rows.length - 1 : 0;
-        // Live weather or Flow updates can replace rows during the morph.
-        const children = this.content.get_children();
-        while (rows.length>pending) {
-            const row = rows.shift();
-            if (children.includes(row)) row.show();
-        }
-        if (!rows.length) this.staged = null;
+        prepareChildStyles(this.panel);
+        p.show();
+        this.panel.ensure_style();
+        layoutPanel(p);
     }
 
     show(start) {
         const p = this.actor;
-        const stageRows = !this.built && (this.fromClock || this.sidePill) &&
-            !start && St.Settings.get().enable_animations;
+        this.pointerInside = false;
+        this.arranging = true;
         this.slot = this.anchor===this.bar.clock ? 1 : this.bar.left.contains(this.anchor) ? 0 : 2;
         this.dead=false;
         if (!this.built) {
             this.mount();
         } else {
-            if (this.prewarmed) {
-                this.layoutTimer = cancel(this.layoutTimer);
-                const rows = this.pendingRows;
-                if (rows.length && !start && St.Settings.get().enable_animations)
-                    this.staged = {rows};
-                else for (const row of rows) row.show();
-                this.pendingRows = null;
-                p.remove_clip();
-                p.can_focus = true;
-            }
+            if (this.prewarmed) p.remove_clip();
             p.reactive=true;
-            p.show();
             p.get_parent().set_child_above_sibling(p,null);
         }
         this.prewarmed = false;
         this.sizeScroll();
-        this.place();
         // A modal grab starts event propagation at its actor, below the stage.
         const modal = this.kind === 'switcher' || this.kind === 'launcher';
         connect(modal ? p : global.stage, 'captured-event', (_stage, event) => this.capture(event), this.cleanup);
@@ -273,27 +234,25 @@ export class Pane {
             this.refreshDay();
         } else if (this.kind==='stats') this.refreshReadings();
         else if (this.kind==='weather') this.weather();
-        else if (this.kind==='usage') for (const key of quotaKeys) this.refreshQuota(key);
+        else if (this.kind==='usage') for (const key of this.bar.quotaProviders) this.refreshQuota(key);
         else if (this.kind==='flow') this.controls.resume();
         this.agenda?.show();
+        if (!this.built) prepareChildStyles(this.panel);
         this.built=true;
-        if (stageRows) {
-            const rows = this.content.get_children().filter(child=>child.visible);
-            if (rows.length) {
-                this.staged = {rows};
-                for (const row of rows) row.hide();
-            }
-        }
-        if (this.buildHidden) p.show();
-        p.ensure_style();
+        p.opacity = 0;
+        p.show();
+        this.panel.ensure_style();
         if (modal) {
             this.grab = Main.pushModal(p);
             if (this.entry) this.entry.grab_key_focus();
         } else if (!this.hover) this.pin();
+        this.arranging = false;
+        this.place();
         if (this.motion) {
             this.motion.open(start);
             return;
         }
+        layoutPanel(p);
         if (this.controls && !start) {
             Object.assign(p,{opacity:0,scale_x:.84,scale_y:.72,translation_y:(this.bar.bottom?10:-10)*this.scale});
             animate(p,255,{opacity:255,scale_x:1,scale_y:1,translation_y:0});
@@ -310,15 +269,15 @@ export class Pane {
         const mesh = themed && !this.artworkBackdrop?.visible ?
             this.owner.settings.get_string('today-background') : null;
         if (this.mesh !== mesh) {
-            if (this.mesh) this.actor.remove_style_class_name('lu-mesh-'+this.mesh);
-            if (mesh) this.actor.add_style_class_name('lu-mesh-'+mesh);
+            if (this.mesh) this.panel.remove_style_class_name('lu-mesh-'+this.mesh);
+            if (mesh) this.panel.add_style_class_name('lu-mesh-'+mesh);
             this.mesh = mesh;
         }
         surface.restyle(this.feed,this.slot,mesh);
     }
 
     place() {
-        if (this.dead) return;
+        if (this.dead || this.arranging) return;
         const {m, scale} = this.bar;
         const a = this.sidePill ?? this.anchor;
         const [x] = a.get_transformed_position();
@@ -368,7 +327,7 @@ export class Pane {
         this.timer = cancel(this.timer);
         this.timer = after(180, () => {
             this.timer = 0;
-            if (this.hover && !this.anchor.hover && !this.actor.hover) this.owner.close();
+            if (this.hover && !this.anchor.hover && !this.pointerInside) this.owner.close();
         });
     }
 
@@ -409,7 +368,8 @@ export class Pane {
             if (key === Clutter.KEY_Tab || key === Clutter.KEY_ISO_Left_Tab) {
                 const dir = event.get_state() & Clutter.ModifierType.SHIFT_MASK ?
                     St.DirectionType.TAB_BACKWARD : St.DirectionType.TAB_FORWARD;
-                this.actor.navigate_focus(global.stage.key_focus, dir, true);
+                const focused = global.stage.key_focus;
+                this.panel.navigate_focus(focused && this.panel.contains(focused) ? focused : null, dir, true);
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
@@ -549,6 +509,14 @@ export class Pane {
                 pair.add_child(card);
             }
             this.content.add_child(pair);
+        }
+        if (this.prewarmed) {
+            // Defer private data, live subscriptions and media until open.
+            this.latest.hide();
+            this.agenda.prepareWeek();
+            this.refreshHome();
+            renderWeather(this,this.sky,false);
+            return;
         }
         this.refreshHome();
         this.refreshDay();
@@ -691,7 +659,7 @@ export class Pane {
         this.localDate.text = clock(now, '%A, %-d %B');
         this.localTime.text = clock(now, this.owner.clock24 ? '%H:%M' : '%l:%M %p');
         this.localTime.style_class = this.owner.clock24 ? 'lu-home-time' : 'lu-home-time lu-home-12h';
-        const player = this.owner.player();
+        const player = this.prewarmed ? null : this.owner.player();
         this.sky.visible = !player && !!this.owner.settings.get_string('weather-city').trim();
         this.forecastButton.visible = !!player;
         if (player !== this.mediaPlayer || !this.mediaReady) {
@@ -762,8 +730,8 @@ export class Pane {
             this.progress(player);
         }
         this.artworkBackdrop.refresh(player,player?.status==='Playing');
-        if (this.artworkBackdrop.visible) this.actor.remove_style_class_name('lu-idle');
-        else this.actor.add_style_class_name('lu-idle');
+        if (this.artworkBackdrop.visible) this.panel.remove_style_class_name('lu-idle');
+        else this.panel.add_style_class_name('lu-idle');
         this.restyle();
         for (const city of this.cities) {
             const zone = GLib.TimeZone.new_identifier(city);
@@ -787,14 +755,16 @@ export class Pane {
             stats.add_child(btn);
         }
         this.content.add_child(stats);
-        const quotas = row();
-        for (const key of quotaKeys) {
-            const value = this.nodes[key] = label('—','lu-value');
-            quotas.add_child(this.owner.serviceIcons.create(key,20));
-            quotas.add_child(text(metricName[key],'lu-tab'));
-            quotas.add_child(value);
+        if (this.bar.quotaProviders.length) {
+            const quotas = row();
+            for (const key of this.bar.quotaProviders) {
+                const value = this.nodes[key] = label('—','lu-value');
+                quotas.add_child(this.owner.serviceIcons.create(key,20));
+                quotas.add_child(text(metricName[key],'lu-tab'));
+                quotas.add_child(value);
+            }
+            this.content.add_child(button('AI usage',quotas,()=>this.owner.open(this.bar,'usage',this.anchor),'lu-pick'));
         }
-        this.content.add_child(button('AI usage',quotas,()=>this.owner.open(this.bar,'usage',this.anchor),'lu-pick'));
         this.section('SYSTEM & NETWORK');
         this.line('Home storage used','disk');
         this.ips=box('lu-stat-body',true);
@@ -916,14 +886,19 @@ export class Pane {
         if (this.metric) this.tabs[this.metric].checked=false;
         this.metric=key;
         this.tabs[key].checked=true;
+        const switching = this.metricBody.mapped;
+        if (switching) this.metricBody.hide();
         this.metricBody.destroy_all_children();
         this.updateMetric=this[key+'View']();
         this.updateProcesses=key==='gpu' ? null : this.processView(key);
         if (!this.dead) this.owner.monitoring();
         this.refreshReadings();
-        if (this.metricBody.mapped) {
+        if (switching) {
+            prepareChildStyles(this.metricBody);
             this.metricBody.remove_transition('opacity');
             this.metricBody.opacity=165;
+            this.metricBody.show();
+            layoutPanel(this.actor);
             animate(this.metricBody,125,{opacity:255});
         }
     }
@@ -1118,7 +1093,7 @@ export class Pane {
         if (this.metric && (!changed || changed===this.metric || this.metric==='cpu' && changed==='cores'))
             this.updateMetric(changed);
         if (!this.dead && this.updateProcesses && (!changed || changed==='top-'+this.metric)) this.updateProcesses();
-        for (const key of ['cpu','gpu','ram',...quotaKeys,'disk']) {
+        for (const key of ['cpu','gpu','ram',...this.bar.quotaProviders,'disk']) {
             if (changed && changed!==key || !this.nodes[key]) continue;
             const next=reading(this.feed,key);
             if (this.nodes[key].text!==next) this.nodes[key].text=next;
@@ -1155,7 +1130,7 @@ export class Pane {
 
     usage() {
         this.providers = {};
-        for (const key of quotaKeys) {
+        for (const key of this.bar.quotaProviders) {
             const section = box('lu-ai-section',true);
             const heading = row(this.owner.serviceIcons.create(key,30),label(metricName[key],'lu-ai-name'));
             const badge = label('','lu-ai-badge');
@@ -1492,7 +1467,7 @@ export class Pane {
         }
         if (this.providers) {
             if (this.providers[key]) this.refreshQuota(key);
-            else if (!key || key==='clock') for (const provider of quotaKeys) this.refreshQuota(provider);
+            else if (!key || key==='clock') for (const provider of this.bar.quotaProviders) this.refreshQuota(provider);
         }
         if (key === 'history' && this.kind === 'history' || key === 'displays' && this.kind === 'display' ||
             key === 'notifications' && this.kind === 'whatsapp') {
@@ -1504,7 +1479,6 @@ export class Pane {
     destroy(instant) {
         if (this.dead) return;
         this.dead = true;
-        this.revealRows(1);
         this.controls?.suspend();
         this.artworkBackdrop?.stop();
         this.timer=cancel(this.timer);
@@ -1529,7 +1503,6 @@ export class Pane {
 
     finish(drop=false) {
         if (!this.actor) return;
-        this.layoutTimer = cancel(this.layoutTimer);
         this.owner.retired.delete(this);
         const actor = this.actor;
         actor.remove_all_transitions();

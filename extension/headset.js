@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {after, animate, box, cancel, center, label} from './support.js';
+import {after, animate, box, cancel, center, label, panelHost, prepareChildStyles} from './support.js';
 import {batteryMeter} from './design.js';
 import {ClockMotion} from './motion.js';
 
@@ -28,11 +28,12 @@ export class HeadsetCard {
         this.scale = bar.scale;
         this.levels = {};
         const width = Math.min(316 * bar.scale, bar.m.width - 16 * bar.scale);
-        this.actor = box('lu-panel lu-headset', false, {
+        const panel = box('lu-panel lu-headset');
+        this.actor = panelHost(panel, {
             x:bar.m.x + Math.round((bar.m.width-width)/2), y:bar.bottom ? bar.y + bar.h - 122*bar.scale : bar.y,
-            width, height:122 * bar.scale, reactive:true, clip_to_allocation:true,
+            width, height:122 * bar.scale, clip_to_allocation:true,
         });
-        this.actor.add_child(new St.Icon({gicon:device.connection ? iem : earbuds, icon_size:76, y_align:center}));
+        panel.add_child(new St.Icon({gicon:device.connection ? iem : earbuds, icon_size:76, y_align:center}));
         const info = box('lu-headset-info', true, {x_expand:true, y_align:center});
         info.add_child(label('Connected', 'lu-headset-status'));
         const name = label(device.name, 'lu-headset-name', {width:width - 129*bar.scale});
@@ -41,11 +42,13 @@ export class HeadsetCard {
         this.readings = box('lu-headset-info', true);
         if (device.connection) this.readings.add_child(label(device.connection, 'lu-caption'));
         info.add_child(this.readings);
-        this.actor.add_child(info);
+        panel.add_child(info);
         this.actor.connect('button-press-event', () => {
             this.close();
             return true;
         });
+        prepareChildStyles(panel);
+        this.actor.show();
         Main.layoutManager.addTopChrome(this.actor, {affectsStruts:false});
         this.motion = new ClockMotion(this);
         this.motion.surface.restyle(this.feed, this.slot);

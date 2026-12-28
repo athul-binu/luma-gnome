@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import Shell from 'gi://Shell';
 import {panelSurface} from './design.js';
+import {layoutPanel} from './support.js';
 
 const OPEN_MS = 260;
 const CLOSE_MS = 200;
@@ -135,6 +136,9 @@ export class ClockMotion {
 
     open(from) {
         this.lastW = null;
+        // Commit the complete layout once. Only the reveal and backdrop
+        // animate, with no row mapping or size queries on frame callbacks.
+        layoutPanel(this.pane.actor);
         if (this.texture) {
             const {width,height} = this.pane.actor;
             this.texture.set_size(width,height);
@@ -196,18 +200,11 @@ export class ClockMotion {
         const bounds = from.bounds.slice();
         if (!opening && !sidePill && bar.shown)
             this.returning = {start:from.bounds[2],width:to[2],at:0,progress:0};
-        const staged = opening && !!this.pane.staged;
-        const draw = (time, reveal = true) => {
-            if (staged && reveal) this.pane.revealRows(time);
+        const draw = time => {
             const geometry = opening ? easeOut(time) : smooth(overlay ? clamp((time-.06)/.94) : time);
             const content = overlay
                 ? smooth(clamp(opening ? (time-.2)/.58 : (time-.04)/.64))
                 : opening ? smooth(clamp((time - .10) / .62)) : easeOut(clamp(time / .52));
-            // Size changes from live content are allowed without querying
-            // transformed stage coordinates or allocating new arrays per frame.
-            if (opening) {
-                to[0]=actor.x; to[1]=actor.y; to[2]=actor.width; to[3]=actor.height;
-            }
             const fade = overlay
                 ? smooth(clamp(opening ? time/.39 : (time-.4)/.36))
                 : opening ? easeOut(clamp(time / .24)) : smooth(clamp((time - .69) / .31));
@@ -215,13 +212,6 @@ export class ClockMotion {
             if (overlay && bar.shown)
                 this.surface.opacity = Math.round(255*smooth(clamp(opening ? time/.22 : (1-time)/.26)));
             for (let i=0;i<4;i++) bounds[i] = mix(from.bounds[i],to[i],geometry);
-            if (staged) {
-                // Row allocations arrive over several frames. Accelerate the
-                // vertical reveal after the horizontal motion has begun.
-                const vertical = easeOut(time * (.5 + .5*time));
-                bounds[3] = mix(from.bounds[3],Math.max(from.bounds[3],to[3]),vertical);
-                bounds[1] = bar.bottom ? bar.y+bar.h-bounds[3] : bar.y;
-            }
             if (this.returning) {
                 const r = this.returning;
                 r.progress = geometry;
@@ -246,10 +236,9 @@ export class ClockMotion {
             // text size stay fixed, and only this panel has a frame callback.
             actor.set_clip(x - actor.x, y - actor.y - actor.translation_y, width, height);
         };
-        draw(0, false);
-        // The first tick is normally at zero. Move the pill a little on that
-        // paint, before asking St to lay out any of the cold content.
-        const lead = staged ? 6 : 0;
+        draw(0);
+        // Keep the first paint moving even on a zero-time first tick.
+        const lead = opening && !overlay && !from.opacity ? 6 : 0;
         let displayed = 0;
         timeline.connect('new-frame', (_timeline, elapsed) => {
             // Ease through a missed frame visually. Leave Clutter's clock
@@ -261,7 +250,7 @@ export class ClockMotion {
                 const remaining = duration - elapsed;
                 displayed = Math.max(Math.min(elapsed, displayed + step), elapsed - remaining);
             } else displayed = elapsed;
-            draw(mix(lead / duration, 1, displayed / duration), elapsed > 0);
+            draw(mix(lead / duration, 1, displayed / duration));
         });
         timeline.connect('completed', () => {
             this.timeline = null;
@@ -272,7 +261,6 @@ export class ClockMotion {
     }
 
     settle() {
-        if (this.pane.staged) this.pane.revealRows(1);
         const {actor} = this.pane;
         this.clearBlur();
         this.origin.opacity = 0;
