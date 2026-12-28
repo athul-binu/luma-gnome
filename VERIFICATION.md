@@ -1,5 +1,35 @@
 # Luma verification
 
+## v0.46.0 release candidate
+
+Extension version 46 and Debian package version 46-1 are prepared on the release
+branch, including the pending asset-audit changes. The existing v0.45.0 release
+downloads were retrieved for the upgrade baseline and verified against their
+SHA-256 files and GitHub asset digests. The v45 ZIP digest is
+`30c99f5a75d388b7bdaab65641b5486a0316236dca6ff7155c7e8c9f52224001`;
+the Debian package digest is
+`3cfdccac625775ef9e0cab0aa97d4473f09bec70755525da6a5ea054d149c0d0`.
+
+The release workflow now checks fresh installation and restoration using
+`LUMA_RELEASE_SMOKE=1 bash tests/isolated.sh`. It also downloads the real v45 ZIP
+and uses `LUMA_SMOKE_BASELINE=/path/to/v45/Luma` and
+`LUMA_SMOKE_UPGRADE_ZIP=/path/to/Luma-Ubuntu-v46.zip` with that command to test
+the previous updater against the candidate. Each test runs in a disposable
+home/dconf/session bus with a headless Wayland compositor. It checks active and
+installed versions, saved settings and pins, removal of managed launchers,
+restoration of the original extension settings, and actual Ubuntu Dock activation
+after uninstall. The package suite separately drives graphical setup and tests
+reproducible ZIP/Debian payloads and rollback behavior.
+
+Results are pending while the candidate is tested. The local test target is a
+fresh Ubuntu 24.04 container with distribution GNOME Shell/Mutter packages; it
+does not reuse the older mixed 24.04/26.04 environment. A headless compositor
+and scripted GTK tests do not complete the manual GDM login/sign-out/sign-in,
+physical-display, GPU, suspend/resume or real audio-device checks. Those remain
+explicit manual checks until performed on a clean Ubuntu 24.04 Wayland desktop.
+Asset permissions still marked unresolved in THIRD_PARTY.md also remain open;
+preparing the candidate does not publish a tag/release or make the repo public.
+
 ## Version 42 Ubuntu and ZIP installers
 
 On Ubuntu 26.04, both packages reproduced byte-for-byte with the same source timestamp. The ZIP-only build produced the same ZIP. The release test compared the extension, loader, setup tools and icon across both formats and verified their SHA-256 checksums.

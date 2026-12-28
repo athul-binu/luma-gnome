@@ -2,9 +2,28 @@
 
 Choose one installer for Ubuntu 24.04 or 26.04 with GNOME Shell 46 or 50. Both use the same setup window and install Luma for your account.
 
+## v0.46.0 release candidate
+
+The candidate installers are `Luma-Ubuntu-v46.deb` (Debian package version
+`46-1`) and `Luma-Ubuntu-v46.zip` (extension version `46`). This is preparation
+for v0.46.0, not an announcement of a published stable release. See
+[VERIFICATION.md](VERIFICATION.md) for the smoke-test results and remaining
+desktop checks, and [THIRD_PARTY.md](THIRD_PARTY.md) for unresolved asset rights.
+
+Keep each installer beside its matching `.sha256` file and verify the format
+you intend to use before opening or extracting it:
+
+```sh
+sha256sum --check Luma-Ubuntu-v46.deb.sha256
+sha256sum --check Luma-Ubuntu-v46.zip.sha256
+```
+
+An `OK` result checks integrity against that checksum file; obtain both files
+from the same trusted release source.
+
 ### Ubuntu package (.deb)
 
-1. Open the downloaded `.deb` in Ubuntu's package installer and approve installation. You can also run `sudo apt install ./Luma-Ubuntu-v42.deb` in the download folder, using the actual filename.
+1. Open the downloaded `.deb` in Ubuntu's package installer and approve installation. You can also run `sudo apt install ./Luma-Ubuntu-v46.deb` in the download folder.
 2. Open **Luma Setup** from the applications menu or run `luma-setup` as your regular desktop user. Installing the package adds the setup application and its dependencies. Each user chooses whether to enable Luma.
 
 ### ZIP
@@ -27,6 +46,25 @@ Open **More → Luma settings → Updates**. Choose **Stable** for published rel
 Private updates need a signed-in GitHub CLI with repository access. You can also use **Choose ZIP…** with a trusted ZIP, including when upgrading from an older version without the channel picker. Leave the ZIP intact for the built-in updater.
 
 The built-in updater hot-reloads compatible updates for your account. Installing a newer `.deb` refreshes the setup application. Reopen **Luma Setup** and choose **Update Luma** to apply its bundled version. **Choose ZIP…** accepts ZIP files only.
+
+### Upgrade from v0.45.0
+
+Keep your v45 installer for recovery. To test this candidate without waiting for
+a published stable release, select **Choose ZIP…** and choose the intact,
+verified `Luma-Ubuntu-v46.zip`. The offered extension version should be **46**.
+Alternatively install `Luma-Ubuntu-v46.deb` with APT, reopen **Luma Setup** and
+choose **Update Luma**. Installing the Debian package alone does not update the
+extension already running in each user's session. Existing widget choices and
+saved pins should remain intact. If a fresh sign-in is requested, sign out and
+back in before checking the version in Settings or running:
+
+```sh
+~/.local/bin/luma-desktop status
+```
+
+Both `running_version` and `installed_version` should be `46` once active.
+
+### Restore the desktop and uninstall
 
 For full removal, first reopen **Luma Setup** or run **Luma Setup.sh** and choose **Remove Luma** to restore desktop integrations and remove Luma. The optional erase switch also removes your settings and pinned clipboard items. Leave it off to keep them.
 
