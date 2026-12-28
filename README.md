@@ -267,7 +267,7 @@ These GNOME Shell 50 captures use a temporary desktop, sample accounts, simulate
 
 [Visual review and design choices](VISUAL-REVIEW.md)
 
-Luma uses icons from installed Codex, Claude and WhatsApp launchers, then matching theme icons. If none are available, the pills use terminal, star and message symbols. Expanded views keep the service names visible. The [AI limits](previews/ai-limits.png) and [WhatsApp notification](previews/whatsapp-notice.png) previews show the fallback appearance.
+Luma uses icons from installed Codex, Claude and WhatsApp launchers, then matching theme icons. If none are available, the pills use terminal, star and message symbols. Expanded views keep the service names visible. The [AI limits](previews/ai-limits.png) and [WhatsApp notification](previews/whatsapp-notice.png) previews show icons resolved from installed application metadata and the desktop theme.
 
 ## Inspiration
 
