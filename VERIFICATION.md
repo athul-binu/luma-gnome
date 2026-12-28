@@ -1,10 +1,9 @@
 # Luma verification
 
-## v0.46.0 release candidate
+## v0.46.0
 
-Extension version 46 and Debian package version 46-1 are prepared on the release
-branch, including the pending asset-audit changes. The existing v0.45.0 release
-downloads were retrieved for the upgrade baseline and verified against their
+The v46 checks cover extension version 46 and Debian package 46-1.
+The v0.45.0 release downloads were retrieved for the upgrade baseline and verified against their
 SHA-256 files and GitHub asset digests. The v45 ZIP digest is
 `30c99f5a75d388b7bdaab65641b5486a0316236dca6ff7155c7e8c9f52224001`;
 the Debian package digest is
@@ -24,16 +23,13 @@ the shipped Luma payload is not modified for the observation.
 The package suite separately drives graphical setup and tests
 reproducible ZIP/Debian payloads and rollback behavior.
 
-Results are pending while the candidate is tested. The local test target is a
-fresh Ubuntu 24.04 container with distribution GNOME Shell/Mutter packages; it
-does not reuse the older mixed 24.04/26.04 environment. A headless compositor
-and scripted GTK tests do not complete the manual GDM login/sign-out/sign-in,
-physical-display, GPU, suspend/resume or real audio-device checks. Those remain
-explicit manual checks until performed on a clean Ubuntu 24.04 Wayland desktop.
-Use the [candidate smoke checklist](docs/release-v0.46.0-smoke.md) for those
-remaining steps and for repeating the exact-baseline automated tests.
-Asset permissions still marked unresolved in THIRD_PARTY.md also remain open;
-preparing the candidate does not publish a tag/release or make the repo public.
+In disposable Ubuntu 26.04 GNOME Shell 50 sessions, fresh v46 setup and both
+upgrade paths from the published v45 packages passed. The v45 updater applied
+the new ZIP, and the new Debian setup installer updated the v45 Debian
+installation. Each test verified version 46 was running, retained a test pin
+and preferences, then removed Luma and verified the panel and Dock returned.
+
+See [GitHub Actions](https://github.com/athul-binu/luma-gnome/actions/workflows/release.yml) for per-build results. These checks use headless Wayland and scripted GTK tests. The [installation checklist](docs/release-v0.46.0-smoke.md) lists the remaining clean Ubuntu 24.04 desktop checks, including GDM sign-in, physical displays, suspend and resume.
 
 ## Version 42 Ubuntu and ZIP installers
 

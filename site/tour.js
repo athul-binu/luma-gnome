@@ -324,7 +324,7 @@ updateNav();
 
 // Browsers can snap a short wheel step back to the same section. Advance
 // explicitly at a boundary, but leave tall lists and expanded answers scrollable.
-const scrollStops = all('.tour-heading, .player, .gallery, .widget-index, #compatibility, #early-access, footer');
+const scrollStops = all('.tour-heading, .player, .gallery, .widget-index, #compatibility, footer');
 const siteHeader = $('header');
 function stepSection(direction) {
   const top = siteHeader.getBoundingClientRect().bottom;

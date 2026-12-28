@@ -1,9 +1,7 @@
-# v0.46.0 release-candidate smoke checklist
+# v0.46.0 installation and upgrade checklist
 
-The candidate uses extension version 46 and Debian package version 46-1.
-Keep the repository private and do not create a release tag or announce a stable
-release until the release review is complete. Asset permissions still marked
-unresolved in THIRD_PARTY.md remain a separate publication blocker.
+The release uses extension version 46 and Debian package version 46-1.
+See [SETUP.md](../SETUP.md) for installation and [THIRD_PARTY.md](../THIRD_PARTY.md) for asset terms.
 
 ## Repeatable automated checks
 

@@ -42,7 +42,7 @@ Plug in your IEMs or connect Bluetooth earbuds and the clock expands for 5.5 sec
 
 | Wired IEMs · 3.5 mm and USB-C | Bluetooth earbuds |
 | :---: | :---: |
-| ![The clock expands to show a wired IEM on the 3.5 mm jack, then a USB audio DAC](previews/wired-iem.gif) | ![The clock expands to show OnePlus Buds 4 and the battery levels of both earbuds and the case](previews/headset.gif) |
+| ![The clock expands to show a wired IEM on the 3.5 mm jack](previews/wired-iem.gif) | ![The clock expands to show sample earbuds and the battery levels of both earbuds and the case](previews/headset.gif) |
 
 *Recorded in GNOME with simulated connections and sample battery levels. The previews shorten the pause before the clock returns.*
 
@@ -62,9 +62,9 @@ The weather pill includes battery percentage and a charge gauge when available. 
 - **Widgets** controls weather, individual resource meters, AI usage, music, the headphone name, the tray shortcut and clipboard history. In **Widgets → Widget priority**, use the arrows to change the order of Weather, CPU, AI usage, Memory and GPU within each side. Higher entries get space first. **Reset order** restores the defaults.
 - **Today** controls the background, weather city, up to six world clock time zones, notification previews, headphone alerts and the duration of message previews.
 
-Open **Today → Background** and choose a swatch to change the mesh gradient on all displays. [Ember](previews/today-ember.png) is the default. The [background picker](previews/today-settings.png) also offers Tide, Lagoon, Iris, Juniper and Obsidian. The calendar and weather panels share the same palette. When music artwork is visible, its colors take precedence.
+Open **Today → Background** and choose a swatch to change the mesh gradient on all displays. [Ember](previews/today-ember.png) is the default. The background picker also offers Tide, Lagoon, Iris, Juniper and Obsidian. The calendar and weather panels share the same palette. When music artwork is visible, its colors take precedence.
 
-Hover over the center clock to open Today. Click to pin it open. The panel expands from the selected edge and the groups on either side slide apart. A brief blur clears as the controls appear. GNOME’s reduced-motion setting skips the animation. The greeting uses your local time and Ubuntu profile name. Bar colors follow the wallpaper and the player picks up cover colors. The interface uses Bear Sans UI and Bear Sans UI Heading from the existing local font installation. [Watch the transition](previews/clock-morph.gif)
+Hover over the center clock to open Today. Click to pin it open. The panel expands from the selected edge and the groups on either side slide apart. A brief blur clears as the controls appear. GNOME’s reduced-motion setting skips the animation. The greeting uses your local time and Ubuntu profile name. Bar colors follow the wallpaper and the player picks up cover colors. The interface uses the bundled Albert Sans variable font, with a desktop fallback. [Watch the transition](previews/clock-morph.gif)
 
 ## AI usage
 
@@ -123,7 +123,7 @@ env -u LD_LIBRARY_PATH /usr/bin/python3 -B tools/install.py --install-deps
 
 Download one installer from [GitHub Releases](https://github.com/athul-binu/luma-gnome/releases/latest).
 
-- **Ubuntu package (.deb)** — Install the package, then open **Luma Setup** from Applications. APT handles dependencies. For example, run `sudo apt install ./Luma-Ubuntu-v42.deb` from the download folder, substituting the filename you downloaded.
+- **Ubuntu package (.deb)** — Install the package, then open **Luma Setup** from Applications. APT handles dependencies. For example, run `sudo apt install ./Luma-Ubuntu-v46.deb` from the download folder, substituting the filename you downloaded.
 - **ZIP** — Extract the archive and run **Luma Setup.sh** from the extracted folder.
 
 Both use the same per-user installer. Choose a position, widgets and privacy preferences before installing. The Ubuntu package owns only the setup application and its bundled files. Luma keeps its live extension and updater in your account. Use **Remove Luma** in setup before removing the `luma-setup` package. [Setup and removal guide](SETUP.md)
@@ -255,21 +255,17 @@ See [verification notes](VERIFICATION.md) for test coverage and remaining physic
 
 [Wired IEMs and Bluetooth earbuds](#headphone-connections) · [AI usage pill](previews/ai-limits.png)
 
-Captured from a private GNOME session with temporary favorites, sample Codex and media data and Ubuntu's installed wallpapers. The player shows a local sample image in the cover slot. The activity panel displays a test network address and system readings from the test run.
+These GNOME Shell 50 captures use a temporary desktop, sample accounts, simulated hardware readings and Luma’s own backgrounds. The player uses the Lagoon mesh as cover art.
 
-![All three system meters and the music capsule](previews/playing.png)
+![System meters and music capsule](previews/playing.png)
 
-![Music and world clocks on the 1366-pixel display](previews/media.png)
+![Music and world clocks](previews/media.png)
 
-[Light wallpaper](previews/light.png) · [Activity](previews/stats.png) · [Wide bar](previews/wide.png) · [Compact bar](previews/small.png) · [Local window previews](previews/windows.png) · [Launcher](previews/launcher.png) · [Clipboard](previews/history.png) · [Sample Codex usage](previews/codex-sample.png)
+[Light wallpaper](previews/light.png) · [Activity](previews/stats.png) · [Wide bar](previews/bar-wide.png) · [Compact bar](previews/bar-compact.png) · [Launcher](previews/launcher.png) · [Clipboard](previews/history.png) · [AI usage](previews/ai-limits.png)
 
 [Visual review and design choices](VISUAL-REVIEW.md)
 
-The Codex usage widget and WhatsApp shortcuts use generic terminal and messaging
-icons from the installed system theme. Service names identify the integrations;
-The live UI uses system-theme artwork; existing captures can still show the
-former logos. See [THIRD_PARTY.md](THIRD_PARTY.md) for the asset audit,
-historical asset sources and remaining permission checks.
+Luma uses icons from installed Codex, Claude and WhatsApp launchers, then matching theme icons. If none are available, the pills use terminal, star and message symbols. Expanded views keep the service names visible. The [AI limits](previews/ai-limits.png) and [WhatsApp notification](previews/whatsapp-notice.png) previews show the fallback appearance.
 
 ## Inspiration
 
@@ -279,4 +275,4 @@ Luma is not affiliated with or endorsed by Oriel.
 
 ## License
 
-Luma’s original source code is licensed under [GPL-3.0-or-later](LICENSE). See [NOTICE](NOTICE) for scope and [THIRD_PARTY.md](THIRD_PARTY.md) for third-party asset information.
+Luma’s original source code is licensed under [GPL-3.0-or-later](LICENSE). Luma’s listed illustrations and backgrounds use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Branding is reserved. You can include the original logo when redistributing unmodified builds. Albert Sans uses the SIL Open Font License 1.1. See [NOTICE](NOTICE) and [asset terms and credits](THIRD_PARTY.md).

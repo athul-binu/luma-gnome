@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import warnings
 
 from gi.repository import GLib
 import session
@@ -15,6 +16,28 @@ import session
 
 def target_dir():
     return Path(GLib.get_user_data_dir())/'gnome-shell/extensions'/session.UUID
+
+
+def font_link():
+    return Path(GLib.get_user_data_dir())/'fonts'/session.UUID
+
+
+def manage_font(target, *, remove=False):
+    # Fontconfig follows this stable directory through release swaps. Never
+    # replace a user's font installation or remove a link to another directory.
+    link = font_link()
+    fonts = target/'assets/fonts'
+    if remove:
+        if link.is_symlink() and link.readlink() == fonts:
+            link.unlink()
+        return
+    if not (fonts/'AlbertSans.ttf').is_file() or not (fonts/'OFL.txt').is_file():
+        return
+    link.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        link.symlink_to(fonts, target_is_directory=True)
+    except FileExistsError:
+        pass
 
 
 def installed_metadata():
@@ -76,7 +99,13 @@ def deploy(source_dir, loader, metadata, *, update=False):
         with tempfile.TemporaryDirectory(dir=target.parent) as temp:
             temp = Path(temp)
             meta = stage(temp/'new', source_dir, loader, metadata)
-            return activate(temp, target, meta)
+            result = activate(temp, target, meta)
+            try:
+                manage_font(target)
+            except OSError as error:
+                # The desktop fallback remains usable on read-only font paths.
+                warnings.warn(f'Albert Sans unavailable: {error}')
+            return result
 
 
 def activate(temp, target, meta):

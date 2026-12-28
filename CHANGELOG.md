@@ -1,13 +1,12 @@
 # Changelog
 
-## v0.46.0 · release candidate · 2026-12-28
+## v0.46.0 · 2026-12-28
 
-- Fresh command-line installs now leave weather, clipboard history, notification previews and AI usage off until chosen. Existing saved settings are preserved.
-- Use generic system-theme terminal and messaging icons for Codex and WhatsApp instead of downloaded brand images. Keep the legacy updater asset path without the former logo so older installed updaters can accept this release.
-- Record GPL-3.0-or-later for original source code and an asset-by-asset permissions audit with SHA-256 identifiers. Artwork and media rights remain separate; unresolved items are listed in THIRD_PARTY.md.
-- Include website waitlist tests in release CI and use isolated public PR preview resources.
-- Prepare matching `Luma-Ubuntu-v46.deb` and `Luma-Ubuntu-v46.zip` installers with individual SHA-256 checksums. See SETUP.md for installation, upgrading from v0.45.0 and desktop restoration.
-- Release-candidate smoke-test results and remaining manual checks are recorded in VERIFICATION.md. No v0.46.0 tag or published release is created by this preparation.
+- Bundle Albert Sans and its license in the Debian and ZIP installers. When upgrading from v45 through the built-in updater, run Luma Setup once to get the bundled font.
+- Use installed app and theme icons for Claude, Codex and WhatsApp, with generic symbols when an icon is unavailable.
+- Leave weather, clipboard history, notification previews and AI usage off by default for new command-line installs. Existing choices are preserved.
+- Refresh the website, screenshots and film. Document source and artwork licenses in [NOTICE](NOTICE) and [THIRD_PARTY.md](THIRD_PARTY.md).
+- Test fresh setup, upgrading from the published v45 ZIP, hot reload, rollback and restoring the native desktop on Ubuntu 24.04 and 26.04.
 
 ## v0.45.0 · 2026-12-27
 

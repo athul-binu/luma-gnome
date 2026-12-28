@@ -2,7 +2,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {NotificationDestroyedReason, Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {ClockMotion} from './motion.js';
-import {whatsappImage} from './design.js';
+import {fallback} from './serviceIcons.js';
 import {after, box, button, cancel, center, icon, label, row} from './support.js';
 
 const accounts = new Map([['whatsapp personal','personal'],['whatsapp business','business']]);
@@ -171,7 +171,8 @@ class NotificationCard {
         this.actor.set_position(bar.m.x+Math.round((bar.m.width-width)/2),bar.bottom ? bar.y+bar.h-height : bar.y);
         this.actor.set_size(width,height);
         this.account = account;
-        this.symbol.gicon = account ? whatsappImage : notice.icon;
+        this.symbol.fallback_gicon = account ? fallback('whatsapp') : null;
+        this.symbol.gicon = account ? owner.serviceIcons.icons.whatsapp ?? this.symbol.fallback_gicon : notice.icon;
         this.name.text = name || 'Notification';
         this.heading.text = heading;
         this.body.text = body;

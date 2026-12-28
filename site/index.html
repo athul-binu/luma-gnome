@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090c11">
   <title>Luma, a dynamic desktop bar for GNOME</title>
-  <meta name="description" content="Try Luma’s floating app dock, clock and quick controls for Ubuntu. Explore the widget animations and see how Luma works before installing.">
+  <meta name="description" content="Luma is an open-source floating desktop bar for GNOME. Explore the interactive tour, watch the demo and browse the code on GitHub.">
   <link rel="canonical" href="https://luma.athulbinu.dev/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Luma">
   <meta property="og:url" content="https://luma.athulbinu.dev/">
   <meta property="og:title" content="Luma — A floating bar for GNOME">
-  <meta property="og:description" content="Open the clock, control music and check your earbuds’ battery levels. Watch the 30-second demo or try the interactive tour.">
+  <meta property="og:description" content="An open-source floating bar for GNOME. Watch the 30-second demo, explore the widgets and browse the code on GitHub.">
   <meta property="og:image" content="https://luma.athulbinu.dev/assets/luma-share.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,6 @@
   <link rel="stylesheet" href="luma.css">
   <script defer src="widgets.js"></script>
   <script defer src="tour.js"></script>
-  <script defer src="signup.js"></script>
 </head>
 <body>
   <a class="skip" href="#widgets">Skip to widgets</a>
@@ -36,7 +35,7 @@
       <a href="#widgets">Widgets</a>
       <a href="#compatibility">Compatibility</a>
     </nav>
-    <a class="join-link" href="#early-access">Early access <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l12 12M5 16h11V5"/></svg></a>
+    <a class="join-link" href="https://github.com/athul-binu/luma-gnome">View on GitHub <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></a>
   </header>
   <main>
     <div id="tour">
@@ -52,6 +51,7 @@
                 </a>
                 <button id="play">Try the tour</button>
               </div>
+              <a class="source-link" href="https://github.com/athul-binu/luma-gnome">Open source on GitHub <i data-icon="external"></i></a>
             </div>
           </div>
         </div>
@@ -71,14 +71,14 @@
           <noscript><img class="fallback-bar" src="assets/gnome/bar.webp" alt="Luma bar on GNOME"></noscript>
           <div class="bar" role="group" aria-label="Luma on GNOME, captured with sample data">
             <div class="left">
-              <button data-open="apps" aria-label="Preview app search" aria-controls="expanded"><img src="assets/gnome/pill-apps.webp" width="79" height="35" alt=""></button>
+              <button data-open="apps" aria-label="Preview app search" aria-controls="expanded"><img src="assets/gnome/pill-apps.webp" width="75" height="35" alt=""></button>
               <button class="dock" data-open="apps" aria-label="Preview pinned apps" aria-controls="expanded"><img src="assets/gnome/pill-dock.webp" width="284" height="35" alt=""></button>
               <button data-open="cpu" aria-label="Preview CPU activity" aria-controls="expanded"><img src="assets/gnome/pill-cpu.webp" width="116" height="35" alt=""></button>
-              <button data-open="ram" aria-label="Preview RAM activity" aria-controls="expanded"><img src="assets/gnome/pill-ram.webp" width="168" height="35" alt=""></button>
+              <button data-open="ram" aria-label="Preview RAM activity" aria-controls="expanded"><img src="assets/gnome/pill-ram.webp" width="169" height="35" alt=""></button>
             </div>
             <button class="clock" data-open="today" aria-label="Open Today" aria-controls="expanded"><img src="assets/gnome/pill-today.webp" width="162" height="35" alt=""></button>
             <div class="right">
-              <button data-open="weather" aria-label="Preview weather and battery" aria-controls="expanded"><img src="assets/gnome/pill-weather.webp" width="131" height="35" alt=""></button>
+              <button data-open="weather" aria-label="Preview weather and battery" aria-controls="expanded"><img src="assets/gnome/pill-weather.webp" width="136" height="35" alt=""></button>
               <button data-open="ai" aria-label="Preview AI usage" aria-controls="expanded"><img src="assets/gnome/pill-ai.webp" width="205" height="35" alt=""></button>
               <button data-open="gpu" aria-label="Preview GPU activity" aria-controls="expanded"><img src="assets/gnome/pill-gpu.webp" width="116" height="35" alt=""></button>
               <button data-open="alerts" aria-label="Preview notifications" aria-controls="expanded"><img src="assets/gnome/pill-alerts.webp" width="119" height="35" alt=""></button>
@@ -131,7 +131,7 @@
           <div class="filters" role="group" aria-label="Filter widgets"></div>
           <div id="collection"></div>
         </div>
-        <p class="sample">Captured in Luma v41 on GNOME Shell 50 with sample data. These replays don’t access your desktop or accounts.</p>
+        <p class="sample">Captured in Luma on GNOME Shell 50 with sample data. App icons depend on your desktop. These replays use fallback icons and never access your accounts.</p>
       </div>
     </section>
     <section class="info" id="compatibility">
@@ -154,26 +154,15 @@
         <details><summary>What data does Luma use?</summary><p>Weather requests go to Open-Meteo when you choose a city. Clipboard history, message previews and AI usage are optional in graphical setup. Pinned clipboard items are saved unencrypted on your computer.</p></details>
       </div>
     </section>
-    <section id="early-access" aria-labelledby="signup-title">
-      <h2 id="signup-title">Try Luma early.</h2>
-      <p>Join the waitlist for the Ubuntu beta.</p>
-      <form id="signup" action="/api/early-access" method="post" hidden>
-        <div class="signup-fields">
-          <label for="signup-email" class="sr">Email address</label>
-          <input id="signup-email" name="email" type="email" required maxlength="254" autocomplete="email" spellcheck="false" autocapitalize="none" placeholder="Email address" aria-describedby="signup-note signup-status">
-          <button class="primary" type="submit">Join waitlist</button>
-        </div>
-        <p id="signup-note">We’ll only use your email for Luma beta invitations.</p>
-      </form>
-      <p id="signup-status" role="status" aria-live="polite" tabindex="-1"></p>
-      <noscript>Enable JavaScript to join the waitlist.</noscript>
-    </section>
   </main>
   <footer>
     <a class="brand" href="#tour"><img src="assets/luma-graphite.png" width="192" height="192" alt="">Luma</a>
     <div class="author-links">
+      <a href="https://buymeacoffee.com/athulbinu">Buy me a coffee <i data-icon="external"></i></a>
+      <a href="https://github.com/athul-binu" aria-label="Athul Binu on GitHub">GitHub <i data-icon="external"></i></a>
       <a href="https://athulbinu.dev/" rel="author">athulbinu.dev <i data-icon="external"></i></a>
-      <a href="https://github.com/athul-binu/luma-gnome" aria-label="Luma source code on GitHub">GitHub <i data-icon="external"></i></a>
+      <a href="https://github.com/athul-binu/luma-gnome" aria-label="Luma source code on GitHub">Source code <i data-icon="external"></i></a>
+      <a href="https://github.com/athul-binu/luma-gnome/blob/main/THIRD_PARTY.md">Asset credits <i data-icon="external"></i></a>
     </div>
     <a class="to-top" href="#tour" aria-label="Back to top" title="Back to top">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
