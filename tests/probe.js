@@ -123,7 +123,7 @@ export async function probe(ext) {
             await wait(35);
             mouse.notify_button(GLib.get_monotonic_time(),1,Clutter.ButtonState.RELEASED);
             await wait(45);
-            assert(ext.pane===warm && !warm.prewarmed && !warm.layoutTimer && !warm.pendingRows &&
+            assert(ext.pane===warm && !warm.prewarmed && warm.actor.has_allocation() &&
                 !ext.widgetCache.has('flow'),'Click failed to use the prepared Flow panel');
             away();
         }
@@ -349,7 +349,7 @@ export async function probe(ext) {
                 assert(small.clock.opacity === 0 && p.y === small.clock.get_transformed_position()[1] &&
                     Math.abs(p.x + p.width/2 - small.m.x - small.m.width/2) <= .5,
                     'The clock should become one top-centered panel');
-                assert(home.actor.has_style_class_name('lu-idle') && home.title.text.startsWith('Good ') &&
+                assert(home.panel.has_style_class_name('lu-idle') && home.title.text.startsWith('Good ') &&
                     home.localTime.text === small.timeLabel.text && home.localDate.text.includes(','),
                     'Missing greeting, date or local time');
                 await snap({x:p.x-24,y:small.m.y,width:p.width+48,height:small.m.height},'greeting',p.height+36);
@@ -358,7 +358,7 @@ export async function probe(ext) {
                 for (const name of ['ember','tide','lagoon','iris','juniper','obsidian']) {
                     ext.settings.set_string('today-background',name);
                     await wait(130);
-                    assert(ext.pane===home && home.mesh===name && p.has_style_class_name('lu-mesh-'+name),
+                    assert(ext.pane===home && home.mesh===name && home.panel.has_style_class_name('lu-mesh-'+name),
                         'Background did not update in place: '+name);
                     await snap(area,'mesh-'+name,area.height);
                 }
@@ -548,7 +548,7 @@ export async function probe(ext) {
             const actionNotice = new MessageTray.Notification({source:messages,title:'Calendar',body:'A meeting is starting'});
             actionNotice.addAction('Snooze',()=>activated++);
             messages.addNotification(actionNotice);
-            ext.notices.active.actor.last_child.first_child.emit('clicked',1);
+            ext.notices.active.actions.first_child.emit('clicked',1);
             assert(activated===2 && !ext.notices.active,'Banner action did not run');
             notice(messages);
             ext.settings.set_boolean('notification-previews',false);
@@ -675,7 +675,7 @@ export async function probe(ext) {
         ext.settings.set_string('today-background','iris');
         assert(!ext.pane.mesh && backdrop.visible,'Background changed the music artwork');
         ext.settings.reset('today-background');
-        assert(!ext.pane.actor.has_style_class_name('lu-idle') && !small.clock.opacity,
+        assert(!ext.pane.panel.has_style_class_name('lu-idle') && !small.clock.opacity,
             'Player has a second clock or idle background');
         const glows = backdrop.get_children().filter(node=>node instanceof St.DrawingArea);
         assert(backdrop.width===ext.pane.actor.width && backdrop.height===ext.pane.actor.height,

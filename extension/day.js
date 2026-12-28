@@ -135,6 +135,12 @@ export class Agenda {
         if (full) this.editor(host);
     }
 
+    prepareWeek() {
+        // Allocate the seven date buttons but leave events to show().
+        this.today = this.selected;
+        this.build();
+    }
+
     show() {
         const previousDay = this.today;
         this.today = dayAt(new Date());
@@ -212,8 +218,10 @@ export class Agenda {
             week.add_child(pick);
             this.cells.push({pick,dots,date});
         }
-        this.requestRange();
-        this.refresh();
+        if (!this.pane.dead) {
+            this.requestRange();
+            this.refresh();
+        }
     }
 
     refresh() {

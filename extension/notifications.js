@@ -3,7 +3,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {NotificationDestroyedReason, Urgency} from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {ClockMotion} from './motion.js';
 import {fallback} from './serviceIcons.js';
-import {after, box, button, cancel, center, icon, label, row} from './support.js';
+import {after, box, button, cancel, center, icon, label, panelHost, prepareChildStyles, row, watchPanelHover} from './support.js';
 
 const accounts = new Map([['whatsapp personal','personal'],['whatsapp business','business']]);
 
@@ -119,9 +119,8 @@ class NotificationCard {
     constructor(manager) {
         this.manager = manager;
         this.overlay = true;
-        this.actor = box('lu-panel lu-notification',true,{
-            reactive:true,track_hover:true,clip_to_allocation:true,visible:false,
-        });
+        this.panel = box('lu-panel lu-notification',true);
+        this.actor = panelHost(this.panel,{clip_to_allocation:true});
         this.symbol = new St.Icon({icon_size:36,y_align:center});
         this.name = line('','lu-notification-app');
         this.heading = line('','lu-notification-title');
@@ -137,8 +136,11 @@ class NotificationCard {
         this.dismiss.y_align = center;
         const summary = row(this.open,this.dismiss);
         summary.y_expand = true;
-        this.actor.add_child(summary);
-        this.actor.connect('notify::hover',()=>this.schedule());
+        this.panel.add_child(summary);
+        watchPanelHover(this.actor, inside=>{
+            this.pointerInside=inside;
+            this.schedule();
+        });
         Main.layoutManager.addTopChrome(this.actor,{affectsStruts:false});
     }
 
@@ -153,6 +155,7 @@ class NotificationCard {
     }
 
     show(item) {
+        this.pointerInside = false;
         this.item = item;
         const {bar,notification,source} = item;
         this.bar = bar;
@@ -191,8 +194,9 @@ class NotificationCard {
                 control.x_expand = true;
                 strip.add_child(control);
             }
-            this.actor.add_child(strip);
+            this.panel.add_child(strip);
         }
+        prepareChildStyles(this.panel);
         this.actor.show();
         this.motion ??= new ClockMotion(this);
         this.motion.surface.restyle(owner.feed,1);
@@ -202,7 +206,7 @@ class NotificationCard {
 
     schedule() {
         this.timer = cancel(this.timer);
-        if (this.closing || this.actor.hover) return;
+        if (this.closing || this.pointerInside) return;
         this.timer = after(this.manager.owner.settings.get_int('alert-duration'),()=>{
             this.timer = 0;
             this.close();

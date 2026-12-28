@@ -10,7 +10,7 @@ import {getInputSourceManager} from 'resource:///org/gnome/shell/ui/status/keybo
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {soundOutputs} from './audio.js';
 import {batteryReading,rounded} from './design.js';
-import {after, animate, box, button, cancel, center, icon, label, launch, row} from './support.js';
+import {after, animate, box, button, cancel, center, icon, label, launch, layoutPanel, prepareChildStyles, row} from './support.js';
 
 const connections = {
     wifi: ['Wi-Fi','network-wireless-signal-excellent-symbolic','wifi'],
@@ -192,9 +192,8 @@ export class Flow {
         this.destroy();
         this.stale = false;
         const scroll = this.pane.scrollBody;
-        const oldHeight = scroll.height;
-        scroll.remove_transition('height');
-        scroll.height = -1;
+        const replacing = this.host.mapped;
+        if (replacing) this.host.hide();
         this.listeners = new Clutter.Actor();
         this.page = page;
         this.host.destroy_all_children();
@@ -203,10 +202,10 @@ export class Flow {
         this.controls = shellControls(this.quick);
         if (page==='main') this.watch(this.owner.settings,'changed::flow-display',()=>this.refresh());
         const theme = ()=>{
-            selected(this.pane.actor,this.owner.interface.get_string('color-scheme') !== 'prefer-dark');
+            selected(this.pane.panel,this.owner.interface.get_string('color-scheme') !== 'prefer-dark');
             this.syncBattery?.();
         };
-        this.pane.actor.add_style_class_name('lf-panel');
+        this.pane.panel.add_style_class_name('lf-panel');
         theme();
         this.watch(this.owner.interface,'changed::color-scheme',theme);
         if (page === 'main') {
@@ -219,13 +218,13 @@ export class Flow {
             if (connections[page]) this.network(page);
             else this[page]();
         }
-        if (direction) {
+        if (replacing) {
+            prepareChildStyles(this.host);
+            this.host.show();
             scroll.vadjustment.value = 0;
-            const [,height] = scroll.get_preferred_height(scroll.width);
-            if (oldHeight > 0 && height > 0 && height !== oldHeight && St.Settings.get().enable_animations) {
-                scroll.height = oldHeight;
-                animate(scroll,185,{height,onComplete:()=>{ scroll.height = -1; }});
-            }
+            layoutPanel(this.pane.actor);
+        }
+        if (direction) {
             this.host.opacity = 55;
             this.host.translation_x = direction*12*this.scale;
             animate(this.host,185,{opacity:255,translation_x:0});
@@ -266,7 +265,7 @@ export class Flow {
         let lastReading;
         this.syncBattery = ()=>{
             const {batteryPercent:percent,batteryPlugged:plugged,batteryState:state} = this.pane.bar;
-            const light = this.pane.actor.has_style_class_name('on');
+            const light = this.pane.panel.has_style_class_name('on');
             const key = [percent,plugged,state,light].join('/');
             if (lastReading === key) return;
             lastReading = key;

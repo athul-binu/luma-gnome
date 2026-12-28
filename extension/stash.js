@@ -277,7 +277,7 @@ export function stashTile(pane) {
         }
         host.add_child(previews);
     };
-    pane.refreshStash();
+    if (!pane.prewarmed) pane.refreshStash();
 }
 
 export function stashView(pane) {

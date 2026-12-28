@@ -13,6 +13,46 @@ export function box(style_class = '', vertical = false, opts = {}) {
         : {vertical};
     return new St.BoxLayout({style_class, ...direction, ...opts});
 }
+// Keep stacking, input and focus on an unstyled actor. Otherwise a change
+// in hover, focus or sibling order can invalidate styles on every control.
+export function panelHost(panel, options = {}) {
+    const host = new Clutter.Actor({reactive:true, visible:false,
+        layout_manager:new Clutter.BinLayout(), ...options});
+    panel.x_expand = panel.y_expand = true;
+    host.add_child(panel);
+    return host;
+}
+
+// Keep pointer tracking independent of St's :hover styles. A move
+// between controls in the same panel is not an exit from that panel.
+export function watchPanelHover(actor, change) {
+    for (const signal of ['enter-event','leave-event']) {
+        actor.connect(signal, (_actor,event) => {
+            const related = event.get_related();
+            if (!related || !actor.contains(related)) change(signal==='enter-event');
+            return Clutter.EVENT_PROPAGATE;
+        });
+    }
+}
+
+// St normally assigns these pseudo-classes in an idle callback. Resolve the
+// initial visible edges while the tree is hidden so that idle work doesn't
+// restyle an entire mapped subtree during its first animation. St continues
+// to manage later visibility and order changes.
+export function prepareChildStyles(parent) {
+    if (!(parent instanceof St.Widget) || !parent.first_child) return;
+    const visible = parent.get_children().filter(child=>child.visible);
+    const first = visible[0], last = visible.at(-1);
+    if (first instanceof St.Widget) first.add_style_pseudo_class('first-child');
+    if (last instanceof St.Widget) last.add_style_pseudo_class('last-child');
+    for (const child of visible) prepareChildStyles(child);
+}
+
+export function layoutPanel(actor) {
+    if (!actor.has_allocation())
+        actor.allocate_preferred_size(actor.x,actor.y);
+}
+
 export const label = (text, style_class = '', opts = {}) =>
     new St.Label({text, style_class, y_align: center, ...opts});
 export const icon = (icon_name, icon_size = 16) =>

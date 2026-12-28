@@ -791,13 +791,16 @@ export default class Luma extends Extension {
 
     cancelPrewarm(anchor) {
         if (!this.prewarm || (anchor && this.prewarm.anchor!==anchor)) return;
-        cancel(this.prewarm.timer);
+        const {timer,today} = this.prewarm;
         this.prewarm = null;
+        cancel(timer);
+        today?.finish(true);
     }
 
     schedulePrewarm(bar,kind,anchor,detail) {
         this.cancelPrewarm();
         const needed = () => {
+            if (kind==='home' && !bar.canHoverToday()) return false;
             const cached = this.widgetCache.get(kind);
             return !cached || ((cached.prewarmed || anchor.pressed) && !cached.canReuse(bar,anchor,detail));
         };
@@ -808,18 +811,24 @@ export default class Luma extends Extension {
         if (!eligible()) return;
         // A press skips the dwell. Input and redraws still have priority,
         // and a release before this runs cancels it in open().
-        const timer = GLib.timeout_add(GLib.PRIORITY_LOW,anchor.pressed ? 0 : 65,()=>{
+        const delay = anchor.pressed ? 0 : kind==='home' ? 24 : 65;
+        const timer = GLib.timeout_add(GLib.PRIORITY_LOW,delay,()=>{
             this.prewarm = null;
             if (!eligible()) return GLib.SOURCE_REMOVE;
             // Hover alone must never evict an opened widget. A press can
             // reserve the slot that opening this widget would take anyway.
-            this.discardPrediction();
-            if (!anchor.pressed && this.widgetCache.size>=WIDGET_CACHE_LIMIT) return GLib.SOURCE_REMOVE;
+            if (kind!=='home') {
+                this.discardPrediction();
+                if (!anchor.pressed && this.widgetCache.size>=WIDGET_CACHE_LIMIT) return GLib.SOURCE_REMOVE;
+            }
             let pane;
             try {
                 pane = new Pane(this,bar,kind,anchor,detail,false);
                 pane.prepare();
-                this.cacheWidget(pane);
+                // A clock hover has a definite end: open or leave. Keep it
+                // separate so crossing the clock never evicts a side widget.
+                if (kind==='home') this.prewarm = {anchor,today:pane};
+                else this.cacheWidget(pane);
             } catch (error) {
                 pane?.finish(true);
                 console.error(error);
@@ -873,9 +882,11 @@ export default class Luma extends Extension {
             ['home','calendar','weather','alerts','countdown','focus','stash','drop'].includes(kind)) {
             start = {...this.pane.snapshot(),opacity:0,offset:0,clockOpacity:0};
         }
+        let pane = kind==='home' && this.prewarm?.anchor===anchor ? this.prewarm.today : null;
+        if (pane) this.prewarm = null;
         this.close(true);
         bar.show(true);
-        let pane = this.takeWidget(kind);
+        pane ??= this.takeWidget(kind);
         this.discardPrediction();
         if (pane && !pane.canReuse(bar,anchor,detail)) {
             pane.finish(true);

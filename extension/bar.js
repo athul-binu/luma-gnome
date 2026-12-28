@@ -321,26 +321,36 @@ export class Bar {
         node.connect('destroy',()=>this.owner.cancelPrewarm(node));
     }
 
+    canHoverToday() {
+        return !this.owner.sessions.current && !this.owner.stash.drag &&
+            GLib.get_monotonic_time()>=this.skipTodayUntil && this.owner.settings.get_boolean('hover-today');
+    }
+
     hover(node, kind, group = null) {
         node.connect('notify::hover', () => {
-            if (node.hover) {
-                if (kind==='home' && (this.owner.sessions.current || this.owner.stash.drag ||
-                    GLib.get_monotonic_time()<this.skipTodayUntil)) return;
-                const setting = kind === 'home' ? 'hover-today' : 'hover-previews';
-                if (!this.owner.settings.get_boolean(setting)) return;
-                this.hoverTimer = cancel(this.hoverTimer);
-                this.hoverTimer = after(kind === 'home' ? 170 : 320, () => {
-                    this.hoverTimer = 0;
-                    if (kind==='home' && (this.owner.sessions.current || this.owner.stash.drag ||
-                        GLib.get_monotonic_time()<this.skipTodayUntil)) return;
-                    if (node.hover && this.owner.settings.get_boolean(setting) &&
-                        !this.owner.notices.active && !this.owner.headset &&
-                        !Main.overview.visible && !this.owner.pane && !this.owner.nativeMenu)
-                        this.owner.open(this, kind, node, group, true);
-                });
-            } else this.owner.pane?.leaveTrigger(node);
+            const today = kind==='home';
+            if (!node.hover) {
+                if (today) this.owner.cancelPrewarm(node);
+                this.owner.pane?.leaveTrigger(node);
+                return;
+            }
+            const enabled = () => today ? this.canHoverToday() : this.owner.settings.get_boolean('hover-previews');
+            if (!enabled()) return;
+            this.hoverTimer = cancel(this.hoverTimer);
+            // Use the hover delay to prepare the week and static controls.
+            if (today) this.owner.schedulePrewarm(this,kind,node,null);
+            this.hoverTimer = after(today ? 120 : 320, () => {
+                this.hoverTimer = 0;
+                if (node.hover && enabled() && !this.owner.notices.active && !this.owner.headset &&
+                    !Main.overview.visible && !this.owner.pane && !this.owner.nativeMenu)
+                    this.owner.open(this, kind, node, group, true);
+                else if (today) this.owner.cancelPrewarm(node);
+            });
         });
-        node.connect('destroy', () => { this.hoverTimer = cancel(this.hoverTimer); });
+        node.connect('destroy', () => {
+            this.hoverTimer = cancel(this.hoverTimer);
+            if (kind==='home') this.owner.cancelPrewarm(node);
+        });
     }
 
     align() {
