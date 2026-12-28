@@ -2,7 +2,8 @@ Luma Setup
 Source: https://github.com/athul-binu/luma-gnome
 Maintainer: Athul Binu
 
-Copyright (c) 2026 Luma contributors. Third-party assets belong to their respective authors.
-This package grants no additional redistribution rights. See the bundled
-asset inventory and any accompanying project license under
-/usr/share/luma-setup/ for source and licensing information.
+Copyright (C) 2026 Luma contributors
+
+Luma's original source code is licensed under GPL-3.0-or-later.
+See /usr/share/luma-setup/LICENSE for the license text and the bundled
+NOTICE and THIRD_PARTY.md for scope and asset information.
