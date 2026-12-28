@@ -2,7 +2,7 @@
 
 <p align="center"><strong>GNOME Shell 46 &amp; 50</strong> &nbsp;·&nbsp; Ubuntu 24.04 &amp; 26.04 &nbsp;·&nbsp; Wayland</p>
 
-<p align="center"><a href="SETUP.md">Install</a> &nbsp;·&nbsp; <a href="#everyday-controls">Shortcuts</a> &nbsp;·&nbsp; <a href="#appearance-and-motion">Customize</a> &nbsp;·&nbsp; <a href="#screenshots">Gallery</a> &nbsp;·&nbsp; <a href="#updates-and-recovery">Restore</a></p>
+<p align="center"><a href="https://luma.athulbinu.dev/">Website &amp; demo</a> &nbsp;·&nbsp; <a href="SETUP.md">Install</a> &nbsp;·&nbsp; <a href="#everyday-controls">Shortcuts</a> &nbsp;·&nbsp; <a href="#appearance-and-motion">Customize</a> &nbsp;·&nbsp; <a href="#screenshots">Gallery</a> &nbsp;·&nbsp; <a href="#updates-and-recovery">Restore</a></p>
 
 Luma replaces the GNOME panel and Ubuntu Dock with a floating bar on each display. Pin an app once and launch it from any screen. Each bar shows the windows on its own monitor and hides independently.
 
