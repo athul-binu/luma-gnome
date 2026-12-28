@@ -107,8 +107,22 @@ def dock_restored():
 
 
 wait_for(dock_restored)
+restored_ui = None
+
+
+def panel_restored():
+    global restored_ui
+    encoded, = bus.call_sync('org.gnome.Shell', '/org/gnome/Shell/Extensions/LumaSmoke',
+        'org.gnome.Shell.Extensions.LumaSmoke', 'Status', None, None,
+        Gio.DBusCallFlags.NO_AUTO_START, 2500, None).unpack()
+    restored_ui = json.loads(encoded)
+    return restored_ui['panel_visible'] and restored_ui['luma_bars'] == 0
+
+
+wait_for(panel_restored)
 result = {'kind': 'upgrade' if archive else 'fresh', 'from': initial['installed_version'],
           'to': candidate, 'active_status': active, 'desktop_settings_restored': True,
-          'ubuntu_dock_active_after_uninstall': True, 'preferences_and_pins_preserved': True}
+          'ubuntu_dock_active_after_uninstall': True, 'restored_ui': restored_ui,
+          'preferences_and_pins_preserved': True}
 (run / 'release-smoke.json').write_text(json.dumps(result, indent=2) + '\n')
 print(json.dumps(result, indent=2), flush=True)

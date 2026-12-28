@@ -29,6 +29,13 @@ if [[ "$HOME" == /tmp/luma-session.*/home && "$HOME" = "$RUN/home" && -n "$DBUS_
     elif [[ -n "${LUMA_RELEASE_SMOKE:-}" ]]; then
         # Record the disposable desktop before installing the exact candidate
         # or an unpacked, checksum-verified previous release.
+        observer="$XDG_DATA_HOME/gnome-shell/extensions/luma-smoke-observer@luma.test"
+        mkdir -p "$observer"
+        cp "$ROOT/tests/release_observer.js" "$observer/extension.js"
+        cat > "$observer/metadata.json" <<'JSON'
+{"uuid":"luma-smoke-observer@luma.test","name":"Luma release test observer","description":"Disposable release-test observer","shell-version":["46","50"],"version":1}
+JSON
+        gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com','luma-smoke-observer@luma.test']"
         /usr/bin/python3 -B - "$RUN/desktop-before.json" <<'PY'
 import json, sys
 from pathlib import Path

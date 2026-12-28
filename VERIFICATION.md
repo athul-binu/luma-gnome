@@ -17,8 +17,11 @@ and uses `LUMA_SMOKE_BASELINE=/path/to/v45/Luma` and
 the previous updater against the candidate. Each test runs in a disposable
 home/dconf/session bus with a headless Wayland compositor. It checks active and
 installed versions, saved settings and pins, removal of managed launchers,
-restoration of the original extension settings, and actual Ubuntu Dock activation
-after uninstall. The package suite separately drives graphical setup and tests
+restoration of the original extension settings, actual Ubuntu Dock activation,
+the native panel's visibility and removal of all Luma bar actors after
+uninstall. A separate disposable observer extension reads the visual state;
+the shipped Luma payload is not modified for the observation.
+The package suite separately drives graphical setup and tests
 reproducible ZIP/Debian payloads and rollback behavior.
 
 Results are pending while the candidate is tested. The local test target is a
